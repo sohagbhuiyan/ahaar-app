@@ -194,5 +194,17 @@
     "body": "To place an order we need your name, a phone number your rider can call, and a delivery address. It takes a minute.",
     "completeNow": "Complete now",
     "later": "Later"
+  },
+  "legal": {
+    "title": "Legal & policies",
+    "description": "How we handle your orders, payments and personal data.",
+    "opensInBrowser": "Opens on the AHAAR website",
+    "terms": "Terms & Conditions",
+    "privacy": "Privacy Policy",
+    "refund": "Refund Policy",
+    "cancellation": "Cancellation Policy",
+    "subscription": "Subscription Policy",
+    "cookies": "Cookie Policy",
+    "deleteAccount": "Account & data deletion"
   }
 }

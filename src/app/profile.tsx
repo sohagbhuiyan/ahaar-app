@@ -42,6 +42,7 @@ import {
 } from '@/lib/constants/diet';
 import { formatAddress } from '@/components/shared/AddressPicker';
 import { ConnectedAccountsCard } from '@/components/shared/ConnectedAccountsCard';
+import { LegalLinksCard } from '@/components/shared/LegalLinksCard';
 import { LanguagePicker } from '@/components/shared/LanguagePicker';
 import {
   useAddresses,
@@ -248,6 +249,7 @@ export default function ProfileScreen() {
             actionLabel={t('common.actions.signIn')}
             onAction={() => promptLogin(t('profile.signedOut.reason'))}
           />
+          <LegalLinksCard className="mt-8" />
         </View>
       </SafeAreaView>
     );
@@ -602,6 +604,8 @@ export default function ProfileScreen() {
           </Card>
 
           {user ? <ConnectedAccountsCard user={user} className="mt-4" /> : null}
+
+          <LegalLinksCard className="mt-6" />
 
           {user ? (
             <Card className="mt-6 border-danger/30 bg-surface p-4">

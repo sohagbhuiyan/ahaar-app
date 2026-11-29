@@ -7,11 +7,11 @@ import GoogleIcon from '@/components/icons/GoogleIcon';
 import { Button, Card, InlineError } from '@/components/ui';
 import type { User } from '@/lib/api/types/auth';
 import { googleSignInAvailable } from '@/lib/auth/google';
+import { WEBSITE_URL } from '@/lib/legal';
 import { useLinkGoogle, useUnlinkGoogle } from '@/lib/query/hooks';
 import { useAppLocale } from '@/lib/store/useLanguageStore';
 
 /** The website's reset flow: the API emails a link to its reset-password page. */
-const WEBSITE_URL = process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://www.ahaar.store';
 
 /**
  * Connected accounts: sign in with Google as well as (or instead of) a password.
