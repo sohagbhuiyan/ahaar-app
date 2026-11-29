@@ -80,6 +80,20 @@ export interface TrackingRiderLocation {
   updated_at: string | null;
   /** The rider's last fix is older than the server's freshness window. */
   is_stale: boolean;
+  /** That window in seconds (90 for customers); null from older servers. */
+  stale_after_s: number | null;
+  /** Client-side: when this payload arrived (epoch ms), for the phone-clock-proof stale check. */
+  received_at_ms: number;
+}
+
+/**
+ * Where the live rider position comes from. Phase 1: always `polling`
+ * (`rider_location` above). `rider_uid` is an opaque per-rider id, set
+ * only while live, for a realtime provider later.
+ */
+export interface TrackingLiveChannel {
+  provider: 'polling' | (string & {});
+  rider_uid: string | null;
 }
 
 export interface TrackingPoint {
@@ -116,6 +130,8 @@ export interface Tracking {
   timeline: TrackingTimelineStep[];
   rider: TrackingRider | null;
   rider_location: TrackingRiderLocation | null;
+  /** Read the position through `useLiveRiderLocation`, never from here directly. */
+  live: TrackingLiveChannel;
   /** The kitchen (branch). */
   pickup: TrackingPoint | null;
   /** The customer's address. */

@@ -59,7 +59,14 @@ describe('normalizeTracking', () => {
     expect(t.subject).toBe('delivery');
     expect(t.id).toBe(7);
     expect(t.timeline).toEqual([{ status: 'scheduled', at: null, note: null }]);
-    expect(t.rider_location).toEqual({ lat: 24.5, lng: 46.1, updated_at: null, is_stale: true });
+    expect(t.rider_location).toEqual({
+      lat: 24.5,
+      lng: 46.1,
+      updated_at: null,
+      is_stale: true,
+      stale_after_s: null,
+      received_at_ms: expect.any(Number),
+    });
     expect(t.pickup).toBeNull();
     expect(t.poll_seconds).toBeNull();
     expect(t.rider).toBeNull();

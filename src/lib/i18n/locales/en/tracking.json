@@ -102,6 +102,7 @@
     "home": "Your address",
     "rider": "Rider",
     "stale": "The rider's location may be out of date",
+    "signalLost": "Signal lost · last seen {{ago}}",
     "updated": "Location updated {{time}}"
   },
   "failedReason": "Reason: {{reason}}",

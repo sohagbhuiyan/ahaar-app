@@ -12,6 +12,7 @@ import { apiClient, unwrap } from '../client';
 import type { ApiEnvelope } from '../types/common';
 import type {
   Tracking,
+  TrackingLiveChannel,
   TrackingPoint,
   TrackingRider,
   TrackingRiderLocation,
@@ -44,7 +45,21 @@ function riderLocation(raw: unknown): TrackingRiderLocation | null {
   const p = point(raw);
   if (!p) return null;
   const r = raw as Raw;
-  return { lat: p.lat, lng: p.lng, updated_at: str(r.updated_at), is_stale: Boolean(r.is_stale) };
+  const staleAfter = num(r.stale_after_s);
+  return {
+    lat: p.lat,
+    lng: p.lng,
+    updated_at: str(r.updated_at),
+    is_stale: Boolean(r.is_stale),
+    stale_after_s: staleAfter !== null && staleAfter > 0 ? staleAfter : null,
+    received_at_ms: Date.now(),
+  };
+}
+
+/** Older servers send no `live`: they are polling by definition. */
+function liveChannel(raw: unknown): TrackingLiveChannel {
+  const r = raw && typeof raw === 'object' ? (raw as Raw) : {};
+  return { provider: str(r.provider) ?? 'polling', rider_uid: str(r.rider_uid) };
 }
 
 function rider(raw: unknown): TrackingRider | null {
@@ -95,6 +110,7 @@ export function normalizeTracking(raw: Raw): Tracking {
       ),
     rider: rider(raw.rider),
     rider_location: riderLocation(raw.rider_location),
+    live: liveChannel(raw.live),
     pickup: point(raw.pickup),
     destination: point(raw.destination),
     route: route(raw.route),

@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import MapView, {
+  AnimatedRegion,
+  type LatLng as MapLatLng,
+  Marker,
+  MarkerAnimated,
+  Polyline,
+  PROVIDER_GOOGLE,
+} from 'react-native-maps';
 import { WebView } from 'react-native-webview';
 
 import type { Tracking } from '@/lib/api/types/tracking';
 import { colors } from '@/lib/theme';
+import { glideMs, type LiveRiderLocation, useLiveRiderLocation } from '@/lib/tracking/liveLocation';
 import { mapPoints, routeLine } from '@/lib/tracking/status';
 import type { LatLng } from '@/lib/tracking/polyline';
-import { cn } from '@/lib/utils';
+import { cn, formatRelativeTime } from '@/lib/utils';
 
 import { MapBoundary, MapUnavailable, USES_NATIVE_MAP } from './PickerMap';
 
@@ -32,7 +40,8 @@ export function TrackingMap({ tracking, className }: Props) {
   const { t } = useTranslation();
   const line = useMemo(() => routeLine(tracking), [tracking]);
   const points = useMemo(() => mapPoints(tracking), [tracking]);
-  const stale = tracking.rider_location?.is_stale ?? false;
+  // The rider's position comes only from here (Phase 2 swaps the source, not this screen).
+  const live = useLiveRiderLocation(tracking);
 
   if (points.length === 0) return null;
 
@@ -44,15 +53,23 @@ export function TrackingMap({ tracking, className }: Props) {
     >
       <MapBoundary>
         {USES_NATIVE_MAP ? (
-          <NativeTrackingMap tracking={tracking} line={line} points={points} />
+          <NativeTrackingMap tracking={tracking} live={live} line={line} points={points} />
         ) : (
-          <WebTrackingMap tracking={tracking} line={line} />
+          <WebTrackingMap tracking={tracking} live={live} line={line} />
         )}
       </MapBoundary>
 
-      {stale ? (
-        <View className="absolute start-3 top-3 rounded-full bg-warning-soft px-3 py-1">
-          <Text className="text-[11px] font-semibold text-warning">{t('tracking.map.stale')}</Text>
+      {live?.isStale ? (
+        <View
+          accessibilityRole="alert"
+          className="absolute start-3 top-3 flex-row items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1"
+        >
+          <View className="h-1.5 w-1.5 rounded-full bg-warning" />
+          <Text className="text-[11px] font-semibold text-warning">
+            {live.ageSeconds !== null
+              ? t('tracking.map.signalLost', { ago: lastSeen(live.ageSeconds) })
+              : t('tracking.map.stale')}
+          </Text>
         </View>
       ) : null}
     </View>
@@ -63,17 +80,19 @@ export function TrackingMap({ tracking, className }: Props) {
 
 function NativeTrackingMap({
   tracking,
+  live,
   line,
   points,
 }: {
   tracking: Tracking;
+  live: LiveRiderLocation | null;
   line: LatLng[];
   points: LatLng[];
 }) {
   const { t } = useTranslation();
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
-  const hasRider = tracking.rider_location !== null;
+  const hasRider = live !== null;
   // Re-fit only when the *set* of pins changes (the rider appears or leaves),
   // not on every poll — the customer may have panned to look at something.
   const fitKey = `${points.length}:${hasRider}`;
@@ -141,20 +160,68 @@ function NativeTrackingMap({
         </Marker>
       ) : null}
 
-      {tracking.rider_location ? (
-        <Marker
-          coordinate={{
-            latitude: tracking.rider_location.lat,
-            longitude: tracking.rider_location.lng,
-          }}
+      {live ? (
+        <RiderMarker
+          live={live}
+          pollSeconds={tracking.poll_seconds}
           title={tracking.rider?.name ?? t('tracking.map.rider')}
-          tracksViewChanges={false}
-          anchor={{ x: 0.5, y: 0.5 }}
-        >
-          <Pin glyph={tracking.rider?.vehicle_type === 'car' ? '🚗' : '🛵'} tone="rider" />
-        </Marker>
+          glyph={tracking.rider?.vehicle_type === 'car' ? '🚗' : '🛵'}
+        />
       ) : null}
     </MapView>
+  );
+}
+
+/** "5m ago" for an age in seconds, in the app's relative-time wording. */
+function lastSeen(ageSeconds: number): string {
+  return formatRelativeTime(new Date(0).toISOString(), new Date(ageSeconds * 1000));
+}
+
+/**
+ * The rider glides from fix to fix (about as long as they took between them)
+ * instead of jumping on every poll. Animated outside React renders.
+ */
+function RiderMarker({
+  live,
+  pollSeconds,
+  title,
+  glyph,
+}: {
+  live: LiveRiderLocation;
+  pollSeconds: number | null;
+  title: string;
+  glyph: string;
+}) {
+  const [region] = useState(
+    () => new AnimatedRegion({ latitude: live.lat, longitude: live.lng, latitudeDelta: 0, longitudeDelta: 0 }),
+  );
+  const prev = useRef<{ lat: number; lng: number; updatedAt: string | null } | null>(null);
+
+  useEffect(() => {
+    const next = { lat: live.lat, lng: live.lng, updatedAt: live.updatedAt };
+    const ms = glideMs(prev.current, next, pollSeconds);
+    prev.current = next;
+    const to = { latitude: next.lat, longitude: next.lng, latitudeDelta: 0, longitudeDelta: 0 };
+    region.stopAnimation(() => {});
+    if (ms === 0) {
+      region.setValue(to);
+      return;
+    }
+    // `toValue` is required by the RN type but unused: AnimatedRegion animates each field.
+    const glide = region.timing({ ...to, duration: ms, easing: Easing.linear, useNativeDriver: false, toValue: 0 });
+    glide.start();
+    return () => glide.stop();
+  }, [live.lat, live.lng, live.updatedAt, pollSeconds, region]);
+
+  return (
+    <MarkerAnimated
+      coordinate={region as unknown as MapLatLng}
+      title={title}
+      tracksViewChanges={false}
+      anchor={{ x: 0.5, y: 0.5 }}
+    >
+      <Pin glyph={glyph} tone="rider" />
+    </MarkerAnimated>
   );
 }
 
@@ -176,6 +243,8 @@ function Pin({ glyph, tone }: { glyph: string; tone: 'kitchen' | 'home' | 'rider
 
 interface WebMapState {
   rider: [number, number] | null;
+  /** Glide to `rider` over this long (0 = jump, -1 = unchanged: leave it be). */
+  riderMs: number;
   riderGlyph: string;
   pickup: [number, number] | null;
   destination: [number, number] | null;
@@ -184,11 +253,18 @@ interface WebMapState {
   labels: { kitchen: string; home: string; rider: string };
 }
 
-function webState(tracking: Tracking, line: LatLng[], labels: WebMapState['labels']): WebMapState {
+function webState(
+  tracking: Tracking,
+  live: { lat: number; lng: number } | null,
+  riderMs: number,
+  line: LatLng[],
+  labels: WebMapState['labels'],
+): WebMapState {
   const pair = (p: { lat: number; lng: number } | null): [number, number] | null =>
     p ? [p.lat, p.lng] : null;
   return {
-    rider: pair(tracking.rider_location),
+    rider: pair(live),
+    riderMs,
     riderGlyph: tracking.rider?.vehicle_type === 'car' ? '🚗' : '🛵',
     pickup: pair(tracking.pickup),
     destination: pair(tracking.destination),
@@ -231,6 +307,20 @@ html,body,#map{height:100%;margin:0;padding:0;background:#eceef1}
   function icon(cls, glyph) { return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + glyph + '</div>', iconSize: [32, 32], iconAnchor: [16, 16] }); }
   var layers = { rider: null, pickup: null, destination: null, line: null };
   var fitKey = null;
+  var glideFrame = null;
+  // Move the rider from where it is now to \`to\` over \`ms\` (linear), one frame at a time.
+  function glide(marker, to, ms) {
+    if (glideFrame) cancelAnimationFrame(glideFrame);
+    if (!ms) { marker.setLatLng(to); return; }
+    var from = marker.getLatLng(), start = null;
+    function step(t) {
+      if (start === null) start = t;
+      var k = Math.min(1, (t - start) / ms);
+      marker.setLatLng([from.lat + (to[0] - from.lat) * k, from.lng + (to[1] - from.lng) * k]);
+      glideFrame = k < 1 ? requestAnimationFrame(step) : null;
+    }
+    glideFrame = requestAnimationFrame(step);
+  }
   function place(name, at, cls, glyph, title) {
     if (!at) { if (layers[name]) { map.removeLayer(layers[name]); layers[name] = null; } return; }
     if (layers[name]) layers[name].setLatLng(at);
@@ -239,7 +329,8 @@ html,body,#map{height:100%;margin:0;padding:0;background:#eceef1}
   window.ahaarUpdate = function (s) {
     place('pickup', s.pickup, 'kitchen', '🍳', s.labels.kitchen);
     place('destination', s.destination, 'home', '🏠', s.labels.home);
-    place('rider', s.rider, 'rider', s.riderGlyph, s.labels.rider);
+    if (s.rider && layers.rider) { if (s.riderMs >= 0) glide(layers.rider, s.rider, s.riderMs); }
+    else place('rider', s.rider, 'rider', s.riderGlyph, s.labels.rider);
     if (layers.line) { map.removeLayer(layers.line); layers.line = null; }
     if (s.line.length >= 2) layers.line = L.polyline(s.line, { color: '${brand}', weight: 4, dashArray: s.dashed ? '8 6' : null }).addTo(map);
     var pts = [s.rider, s.pickup, s.destination].filter(Boolean).concat(s.line);
@@ -256,7 +347,15 @@ html,body,#map{height:100%;margin:0;padding:0;background:#eceef1}
 </html>`;
 }
 
-function WebTrackingMap({ tracking, line }: { tracking: Tracking; line: LatLng[] }) {
+function WebTrackingMap({
+  tracking,
+  live,
+  line,
+}: {
+  tracking: Tracking;
+  live: LiveRiderLocation | null;
+  line: LatLng[];
+}) {
   const { t } = useTranslation();
   const web = useRef<WebView>(null);
   const [failed, setFailed] = useState(false);
@@ -268,20 +367,34 @@ function WebTrackingMap({ tracking, line }: { tracking: Tracking; line: LatLng[]
     }),
     [t],
   );
-  const state = useMemo(() => webState(tracking, line, labels), [tracking, line, labels]);
+  // Keyed on the fix itself: the stale clock re-renders every few seconds and
+  // must not restart the glide.
+  const riderLat = live?.lat ?? null;
+  const riderLng = live?.lng ?? null;
+  const riderAt = live?.updatedAt ?? null;
+  const rider = useMemo(
+    () => (riderLat !== null && riderLng !== null ? { lat: riderLat, lng: riderLng, updatedAt: riderAt } : null),
+    [riderLat, riderLng, riderAt],
+  );
+  const state = useMemo(() => webState(tracking, rider, 0, line, labels), [tracking, rider, line, labels]);
   // Built once: a new string would reload the page and lose the map.
   const [html] = useState(() => leafletHtml(state));
   const firstRender = useRef(true);
+  const prevRider = useRef(rider);
 
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
+    // Same fix as last time (another field of the payload changed): leave the glide running.
+    const riderMs =
+      rider && prevRider.current === rider ? -1 : rider ? glideMs(prevRider.current, rider, tracking.poll_seconds) : 0;
+    prevRider.current = rider;
     web.current?.injectJavaScript(
-      `window.ahaarUpdate && window.ahaarUpdate(${JSON.stringify(state)}); true;`,
+      `window.ahaarUpdate && window.ahaarUpdate(${JSON.stringify({ ...state, riderMs })}); true;`,
     );
-  }, [state]);
+  }, [state, rider, tracking.poll_seconds]);
 
   if (failed) return <MapUnavailable />;
 

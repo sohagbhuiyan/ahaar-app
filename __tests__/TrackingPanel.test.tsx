@@ -53,6 +53,30 @@ describe('TrackingPanel', () => {
     expect(screen.getAllByTestId('map-marker')).toHaveLength(3);
   });
 
+  it('says "signal lost · last seen" once the rider has been silent past the window', async () => {
+    const fiveMinAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    await render(
+      <TrackingPanel
+        tracking={live({ rider_location: { lat: 24.71, lng: 46.67, updated_at: fiveMinAgo, is_stale: true, stale_after_s: 90 } })}
+        isLoading={false}
+        isError={false}
+      />,
+    );
+    expect(screen.getByText('Signal lost · last seen 5m ago')).toBeTruthy();
+  });
+
+  it('shows no stale chip for a fresh fix', async () => {
+    const now = new Date().toISOString();
+    await render(
+      <TrackingPanel
+        tracking={live({ rider_location: { lat: 24.71, lng: 46.67, updated_at: now, is_stale: false, stale_after_s: 90 } })}
+        isLoading={false}
+        isError={false}
+      />,
+    );
+    expect(screen.queryByText(/Signal lost/)).toBeNull();
+  });
+
   it('hides the call button without a phone and the rider pin without a location', async () => {
     await render(
       <TrackingPanel
