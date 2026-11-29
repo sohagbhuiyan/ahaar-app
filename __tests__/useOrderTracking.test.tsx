@@ -14,12 +14,13 @@ jest.mock('@/lib/api/endpoints/tracking', () => ({
 
 const mockGet = getOrderTracking as jest.MockedFunction<typeof getOrderTracking>;
 
-function payload(poll: number | null) {
+function payload(poll: number | null, isFinal = false) {
   return normalizeTracking({
     subject: 'order',
     id: 7,
     status: 'on_the_way',
-    is_live: true,
+    is_live: !isFinal,
+    is_final: isFinal,
     timeline: [],
     poll_seconds: poll,
   });
@@ -71,8 +72,23 @@ describe('useOrderTracking', () => {
     expect(mockGet).toHaveBeenCalledTimes(1);
   });
 
-  it('stops polling once the server sends poll_seconds: null', async () => {
+  it('keeps an idle 30 s poll while not final, even without poll_seconds', async () => {
     mockGet.mockResolvedValue(payload(null));
+    await render(wrap(<Probe focused />));
+
+    await waitFor(() => expect(screen.getByText('status:on_the_way')).toBeTruthy());
+    await act(async () => {
+      jest.advanceTimersByTime(29_000);
+    });
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+  });
+
+  it('stops polling once the payload is final', async () => {
+    mockGet.mockResolvedValue(payload(null, true));
     await render(wrap(<Probe focused />));
 
     await waitFor(() => expect(screen.getByText('status:on_the_way')).toBeTruthy());

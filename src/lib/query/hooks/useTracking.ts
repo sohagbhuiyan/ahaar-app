@@ -1,7 +1,8 @@
 /**
  * Live tracking of an instant order or a subscription meal.
  *
- * The server says how often to poll (`poll_seconds`) and when to stop (null).
+ * The server says how often to poll (`poll_seconds`); the poll stops once the
+ * payload is final (`is_final`).
  * On top of that the app only polls while someone can see the result: the
  * screen is focused (the caller passes `focused`, from expo-router's
  * `useIsFocused` — these hooks stay router-free) AND the app is in the
@@ -18,16 +19,28 @@ import type { Tracking } from '../../api/types/tracking';
 import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
 
+/** Between steps with no rider moving (pending → assigned): what the server sends too. */
+export const IDLE_POLL_MS = 30 * 1000;
+/** Never faster than this, whatever the payload says. */
+const MIN_POLL_MS = 5 * 1000;
+
 /**
- * The refetch interval for a tracking payload: `poll_seconds` in ms while the
- * server asks for polling and the viewer can see it, otherwise `false`.
+ * The refetch interval for a tracking payload, in ms, or `false` to stop:
+ *  - not visible (screen blurred / app backgrounded), or no payload yet → stop;
+ *  - final (`is_final`) → stop for good;
+ *  - otherwise `poll_seconds` (≈30 s idle, ≈15 s live), and an idle 30 s
+ *    when a non-final payload carries none (an older server only polled once
+ *    a rider was moving, so the screen never saw the rider accept).
  */
 export function trackingRefetchInterval(
   data: Tracking | undefined,
   visible: boolean,
 ): number | false {
-  if (!visible || !data?.poll_seconds) return false;
-  return data.poll_seconds * 1000;
+  if (!visible || !data || data.is_final) return false;
+  // A meal's null is deliberate (another day's delivery); the idle fallback
+  // is for orders from servers that stopped polling before a rider accepted.
+  if (!data.poll_seconds) return data.subject === 'delivery' ? false : IDLE_POLL_MS;
+  return Math.max(MIN_POLL_MS, data.poll_seconds * 1000);
 }
 
 /** The app is in the foreground. */

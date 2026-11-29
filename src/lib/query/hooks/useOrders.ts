@@ -4,7 +4,13 @@
  * None of these are optimistic: each creates a payable order, and showing one
  * as placed before the server confirms would misstate what the customer owes.
  */
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import * as ordersApi from '../../api/endpoints/orders';
 import type {
@@ -15,8 +21,28 @@ import type {
   OrderFilters,
 } from '../../api/types/order';
 import type { Paginated } from '../../api/types/common';
+import { isOrderActive } from '../../tracking/status';
 import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
+import { useAppActive } from './useTracking';
+
+/** How often the list re-reads while an order on it can still change. */
+export const ORDERS_LIST_POLL_MS = 30 * 1000;
+
+/**
+ * The list's refetch interval: every 30 s while the app is in the foreground
+ * and any order paged in is still moving (a rider can accept or deliver it
+ * without the customer touching anything); off once everything is final.
+ */
+export function ordersRefetchInterval(
+  data: InfiniteData<Paginated<Order>> | undefined,
+  appActive: boolean,
+  now: Date = new Date(),
+): number | false {
+  if (!appActive || !data) return false;
+  const moving = data.pages.some((page) => page.data.some((order) => isOrderActive(order, now)));
+  return moving ? ORDERS_LIST_POLL_MS : false;
+}
 
 function nextPage(last: Paginated<Order>): number | undefined {
   const { current_page, last_page } = last.meta;
@@ -32,6 +58,7 @@ function nextPage(last: Paginated<Order>): number | undefined {
  */
 export function useOrders() {
   const signedIn = useIsSignedIn();
+  const appActive = useAppActive();
 
   return useInfiniteQuery({
     queryKey: queryKeys.orders.list(),
@@ -40,6 +67,8 @@ export function useOrders() {
     initialPageParam: 1,
     getNextPageParam: nextPage,
     staleTime: 30 * 1000,
+    refetchInterval: (query) => ordersRefetchInterval(query.state.data, appActive),
+    refetchIntervalInBackground: false,
     select: (data) => data.pages.flatMap((page) => page.data),
   });
 }

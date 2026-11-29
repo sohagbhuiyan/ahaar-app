@@ -6,7 +6,8 @@
  * can't be reached, or knows only the country, the device's own geocoder fills
  * in what it can. Either way the pin itself is never thrown away.
  */
-import * as Location from 'expo-location';
+import type * as LocationTypes from 'expo-location';
+import { Location } from './expoLocation';
 
 import { reverseGeocode } from '../api/endpoints/geo';
 import type { GeoPlace, LocationSource } from '../api/types/geo';
@@ -58,7 +59,7 @@ export async function lookupPlace(
   }
   if (signal?.aborted) throw new Error('aborted');
 
-  let geocoded: Location.LocationGeocodedAddress | null = null;
+  let geocoded: LocationTypes.LocationGeocodedAddress | null = null;
   try {
     const results = await Location.reverseGeocodeAsync(coords);
     geocoded = results[0] ?? null;

@@ -73,6 +73,15 @@ jest.mock('expo-notifications', () => require('./jest/expo-notifications-mock'))
 // whose native module doesn't exist under Jest.
 jest.mock('react-native-webview', () => require('./jest/react-native-webview-mock'));
 
+// Under Jest no binary exists to probe: the native map counts as linked (iOS,
+// the preset's platform, draws Apple Maps) and the WebView as present. A test
+// of the keyless fallback overrides usesNativeMap.
+jest.mock('@/lib/maps/native', () => ({
+  ...jest.requireActual('@/lib/maps/native'),
+  usesNativeMap: jest.fn(() => true),
+  loadWebView: jest.fn(() => require('react-native-webview')),
+}));
+
 // FlashList measures natively before it renders a row; FlatList renders its
 // first rows straight away, which is what a test needs.
 jest.mock('@shopify/flash-list', () => ({ FlashList: require('react-native').FlatList }));

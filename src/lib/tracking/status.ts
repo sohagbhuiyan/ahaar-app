@@ -177,6 +177,66 @@ export function routeLine(tracking: Tracking): LatLng[] {
   ];
 }
 
+/**
+ * Delivery-leg steps where a rider is on the job and the server shares their
+ * position: from `accepted` (the rider took the order) until it's over. Car
+ * routes go live at `out_for_delivery`.
+ */
+export const LIVE_TRACKING_STATUSES: readonly string[] = [
+  'accepted',
+  'heading_to_pickup',
+  'picked_up',
+  'on_the_way',
+  'dispatched',
+  'out_for_delivery',
+  'next_stop',
+];
+
+const LIVE = new Set<string>(LIVE_TRACKING_STATUSES);
+
+/** A rider is on the job (accepted onwards, not final). */
+export function isLiveStatus(status: TrackingStatus | null | undefined): boolean {
+  return Boolean(status && LIVE.has(status));
+}
+
+/**
+ * Show the live pill: the server says so, or the step is live and we have
+ * the rider's position (an older server only set `is_live` from
+ * `heading_to_pickup`).
+ */
+export function isTrackingLive(
+  tracking: Pick<Tracking, 'is_live' | 'is_final' | 'status' | 'rider_location'>,
+): boolean {
+  if (tracking.is_final) return false;
+  return tracking.is_live || (isLiveStatus(tracking.status) && tracking.rider_location !== null);
+}
+
+/** The rider still has to collect the food from the kitchen. */
+export function headingToKitchen(tracking: Pick<Tracking, 'status' | 'route'>): boolean {
+  if (tracking.route) return tracking.route.towards === 'pickup';
+  return BEFORE_PICKUP.has(tracking.status);
+}
+
+/**
+ * What the map frames on first load (and on "recenter"): the rider and the
+ * customer's address, plus the kitchen while the rider is heading there. With
+ * no rider yet it falls back to every pin.
+ */
+export function fitPoints(
+  tracking: Tracking,
+  rider: { lat: number; lng: number } | null = tracking.rider_location,
+): LatLng[] {
+  if (!rider) return mapPoints(tracking);
+  const points: LatLng[] = [{ latitude: rider.lat, longitude: rider.lng }];
+  if (tracking.destination) {
+    points.push({ latitude: tracking.destination.lat, longitude: tracking.destination.lng });
+  }
+  if (tracking.pickup && (headingToKitchen(tracking) || !tracking.destination)) {
+    points.push({ latitude: tracking.pickup.lat, longitude: tracking.pickup.lng });
+  }
+  return points;
+}
+
 /** Every point the map should fit in view. */
 export function mapPoints(tracking: Tracking): LatLng[] {
   const points: LatLng[] = [];
@@ -204,7 +264,58 @@ export function isOrderInFlight(order: Pick<Order, 'delivery_status' | 'status'>
   );
 }
 
-/** The order has a delivery leg to show at all (in flight or finished). */
+const FINAL_ORDER = new Set(['cancelled', 'delivered']);
+
+/**
+ * The order has a delivery leg to show: any instant order that isn't over
+ * yet (pending/confirmed included, before any rider — so the screen is
+ * already polling when a rider accepts), or one that had a delivery leg.
+ */
 export function orderHasTracking(order: Pick<Order, 'type' | 'delivery_status' | 'status'>): boolean {
-  return order.type === 'instant' && (order.delivery_status !== null || order.status === 'pending');
+  if (order.type !== 'instant') return false;
+  return order.delivery_status !== null || !FINAL_ORDER.has(order.status);
+}
+
+/**
+ * The order can still change by itself (a rider, the kitchen, the gateway),
+ * so a list showing it should keep re-reading. Pending orders for a day
+ * already gone are abandoned checkouts, not worth a poll.
+ */
+export function isOrderActive(
+  order: Pick<Order, 'status' | 'delivery_status' | 'delivery_date'>,
+  now: Date = new Date(),
+): boolean {
+  if (FINAL_ORDER.has(order.status)) return false;
+  if (order.delivery_status !== null && FINAL_DELIVERY.has(order.delivery_status)) return false;
+  if (order.status === 'pending' && order.delivery_date) {
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const day = Date.parse(`${order.delivery_date.slice(0, 10)}T00:00:00`);
+    if (Number.isFinite(day) && day < yesterday.getTime()) return false;
+  }
+  return true;
+}
+
+const ORDER_DELIVERY_STATUSES = new Set<string>([
+  'searching_rider',
+  'assigned',
+  'accepted',
+  'heading_to_pickup',
+  'picked_up',
+  'on_the_way',
+  'delivered',
+  'failed',
+  'cancelled',
+]);
+
+/**
+ * The tracking poll has seen a step the cached order hasn't: its money status
+ * (`order_status`) or its delivery leg (`status`, when it's a
+ * `delivery_status` value) differs. The order screen re-reads the order then.
+ */
+export function trackingAheadOfOrder(
+  order: Pick<Order, 'status' | 'delivery_status'>,
+  tracking: Pick<Tracking, 'order_status' | 'status'>,
+): boolean {
+  if (tracking.order_status && tracking.order_status !== order.status) return true;
+  return ORDER_DELIVERY_STATUSES.has(tracking.status) && tracking.status !== order.delivery_status;
 }

@@ -1,9 +1,11 @@
-import Constants from 'expo-constants';
 import { Component, forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { PROVIDER_GOOGLE, type Region } from 'react-native-maps';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type MapView from 'react-native-maps';
+import type { Region } from 'react-native-maps';
+import type { WebView, WebViewMessageEvent } from 'react-native-webview';
+
+import { loadMaps, loadWebView, usesNativeMap } from '@/lib/maps/native';
 
 export interface MapCenter {
   latitude: number;
@@ -29,14 +31,11 @@ export const STREET_ZOOM = 17;
 
 /**
  * Whether the native map can draw. iOS always can (Apple Maps needs no key);
- * Android's Google map needs a Maps SDK key baked into the build — without one
- * it renders grey, so the OpenStreetMap map is used instead. `app.config.ts`
- * sets the flag from the same variable that supplies the key.
+ * Android's Google map needs a Maps SDK key baked into the installed binary —
+ * without one it crashes on mount, so the OpenStreetMap map is used instead.
+ * Read from the embedded manifest, see `lib/maps/native`.
  */
-const googleMapsInBuild = Boolean(
-  (Constants.expoConfig?.extra as { googleMapsAndroid?: boolean } | undefined)?.googleMapsAndroid,
-);
-export const USES_NATIVE_MAP = Platform.OS === 'ios' || googleMapsInBuild;
+export const USES_NATIVE_MAP = usesNativeMap();
 
 /**
  * The map under the location picker's fixed centre pin. Native (Google on
@@ -58,6 +57,7 @@ const NativePickerMap = forwardRef<PickerMapHandle, Props>(function NativePicker
   { initialCenter, initialZoom, showsUserLocation, onMoveStart, onMoveEnd },
   ref,
 ) {
+  const { default: NativeMapView, PROVIDER_GOOGLE } = loadMaps();
   const map = useRef<MapView>(null);
   const moving = useRef(false);
   const [initialRegion] = useState<Region>(() => ({
@@ -79,7 +79,7 @@ const NativePickerMap = forwardRef<PickerMapHandle, Props>(function NativePicker
   );
 
   return (
-    <MapView
+    <NativeMapView
       ref={map}
       style={StyleSheet.absoluteFill}
       provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
@@ -144,6 +144,7 @@ const WebPickerMap = forwardRef<PickerMapHandle, Props>(function WebPickerMap(
   { initialCenter, initialZoom, onMoveStart, onMoveEnd },
   ref,
 ) {
+  const WebViewLib = loadWebView();
   const web = useRef<WebView>(null);
   // Built once: a new string would reload the page and lose the map.
   const [html] = useState(() => leafletHtml(initialCenter, initialZoom));
@@ -173,10 +174,11 @@ const WebPickerMap = forwardRef<PickerMapHandle, Props>(function WebPickerMap(
     } else if (message.type === 'error') setFailed(true);
   };
 
-  if (failed) return <MapUnavailable />;
+  if (failed || !WebViewLib) return <MapUnavailable />;
+  const { WebView: NativeWebView } = WebViewLib;
 
   return (
-    <WebView
+    <NativeWebView
       ref={web}
       style={StyleSheet.absoluteFill}
       originWhitelist={['*']}

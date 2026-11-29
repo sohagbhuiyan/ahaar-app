@@ -103,7 +103,9 @@
     "rider": "Rider",
     "stale": "The rider's location may be out of date",
     "signalLost": "Signal lost · last seen {{ago}}",
-    "updated": "Location updated {{time}}"
+    "updated": "Location updated {{time}}",
+    "eta": "~{{minutes}} min",
+    "recenter": "Show rider and destination"
   },
   "failedReason": "Reason: {{reason}}",
   "unavailable": "Live tracking isn't available right now.",

@@ -17,7 +17,7 @@
  * Checkout (`useCheckoutCart`) then buys the server cart as ONE order, and only
  * once the screen is showing a server price for exactly this basket.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -121,14 +121,15 @@ function schedulePush(queryClient: QueryClient, ms = 400) {
 
 /** Resolves once the basket has been read back from AsyncStorage. */
 function useBasketHydrated(): boolean {
-  const [ready, setReady] = useState(() => useInstantOrderStore.persist.hasHydrated());
-  useEffect(() => {
-    if (ready) return;
-    const off = useInstantOrderStore.persist.onFinishHydration(() => setReady(true));
-    if (useInstantOrderStore.persist.hasHydrated()) setReady(true);
-    return off;
-  }, [ready]);
-  return ready;
+  return useSyncExternalStore(subscribeBasketHydration, basketHydrated, basketHydrated);
+}
+
+function subscribeBasketHydration(onChange: () => void): () => void {
+  return useInstantOrderStore.persist.onFinishHydration(() => onChange());
+}
+
+function basketHydrated(): boolean {
+  return useInstantOrderStore.persist.hasHydrated();
 }
 
 /**

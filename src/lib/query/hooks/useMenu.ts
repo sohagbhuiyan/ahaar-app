@@ -12,9 +12,31 @@ import { useQuery } from '@tanstack/react-query';
 import * as menuApi from '../../api/endpoints/menu';
 import type { Delivery, DeliveryFilters } from '../../api/types/subscription';
 import { queryKeys } from '../keys';
+import { todayISO } from '../../utils';
 import { useIsSignedIn } from './useIsSignedIn';
+import { useAppActive } from './useTracking';
 
 const DELIVERY_STALE_MS = 30 * 1000;
+
+/** While one of today's meals can still move, re-read the list this often (app in the foreground). */
+export const MEAL_LIST_POLL_MS = 30 * 1000;
+
+const FINAL_MEAL = new Set<string>(['delivered', 'failed_attempt', 'returned', 'skipped', 'paused']);
+
+/** A meal the kitchen or the car can still move today (packed, loaded, out for delivery…). */
+export function isMealInFlightToday(delivery: Pick<Delivery, 'status' | 'delivery_date'>, today: string): boolean {
+  return !FINAL_MEAL.has(delivery.status) && (delivery.delivery_date ?? '').slice(0, 10) === today;
+}
+
+/** The list's refetch interval: poll only while today has a meal on its way and the app is open. */
+export function mealsRefetchInterval(
+  items: readonly Pick<Delivery, 'status' | 'delivery_date'>[] | undefined,
+  appActive: boolean,
+  today: string,
+): number | false {
+  if (!appActive || !items) return false;
+  return items.some((d) => isMealInFlightToday(d, today)) ? MEAL_LIST_POLL_MS : false;
+}
 
 /**
  * Every delivery the customer has, sorted by date.
@@ -29,6 +51,7 @@ const DELIVERY_STALE_MS = 30 * 1000;
  */
 export function useDeliveries(filters: Omit<DeliveryFilters, 'page'> = {}) {
   const signedIn = useIsSignedIn();
+  const appActive = useAppActive();
 
   return useQuery({
     queryKey: queryKeys.menu.deliveries(filters),
@@ -37,6 +60,9 @@ export function useDeliveries(filters: Omit<DeliveryFilters, 'page'> = {}) {
     // Menu tab would otherwise fire a request that can only 401.
     enabled: signedIn,
     staleTime: DELIVERY_STALE_MS,
+    // Today's meal on its way: follow the driver without a pull-to-refresh.
+    refetchInterval: (query) => mealsRefetchInterval(query.state.data, appActive, todayISO()),
+    refetchIntervalInBackground: false,
     // Ascending by date — the day tabs and the schedule both read
     // chronologically, whatever order the API paged them in.
     select: (items: Delivery[]) =>

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +39,8 @@ import {
   useOrder,
   useOrderTracking,
 } from '@/lib/query/hooks';
-import { orderHasTracking } from '@/lib/tracking/status';
+import { queryKeys } from '@/lib/query/keys';
+import { orderHasTracking, trackingAheadOfOrder } from '@/lib/tracking/status';
 import { slotWindow } from '@/lib/slots';
 import { formatLongDate, formatMoney } from '@/lib/utils';
 
@@ -73,6 +75,7 @@ export default function OrderDetailScreen() {
   const { data: order, isLoading, isFetching, isError, error, refetch } = useOrder(id);
   const { data: slotById } = useDeliverySlotMap();
   const cancelOrder = useCancelOrder();
+  const queryClient = useQueryClient();
 
   // Instant orders only: extra and guest orders ride along with a subscription
   // meal, whose own screen tracks it.
@@ -80,18 +83,30 @@ export default function OrderDetailScreen() {
   const focused = useIsFocused();
   const tracking = useOrderTracking(id, { enabled: trackable, focused });
 
-  // The tracking poll sees a step change before this screen's order does
-  // (picked up → `dispatched`, delivered, cancelled). Re-read the order then,
-  // so `can_cancel` and the status badge follow without a pull-to-refresh.
-  // Once per change of the tracked status, so a lagging read can't loop.
-  const trackedOrderStatus = tracking.data?.order_status;
+  // The tracking poll sees a step change before this screen's order does: the
+  // money status (picked up → `dispatched`, delivered, cancelled) or the
+  // delivery leg (a rider accepted, is heading to the kitchen…). Re-read the
+  // order then, and the list behind it, so `can_cancel`, the badges and the
+  // orders list follow without a pull-to-refresh. Once per change of the
+  // tracked pair, so a lagging read can't loop.
+  const trackedOrderStatus = tracking.data?.order_status ?? null;
+  const trackedStatus = tracking.data?.status;
   const orderStatus = order?.status;
-  const handledStatus = useRef<string | null | undefined>(undefined);
+  const orderDeliveryStatus = order?.delivery_status ?? null;
+  const handledStatus = useRef<string | null>(null);
   useEffect(() => {
-    if (!trackedOrderStatus || !orderStatus || handledStatus.current === trackedOrderStatus) return;
-    handledStatus.current = trackedOrderStatus;
-    if (trackedOrderStatus !== orderStatus) void refetch();
-  }, [trackedOrderStatus, orderStatus, refetch]);
+    if (!trackedStatus || !orderStatus) return;
+    const key = `${trackedOrderStatus ?? ''}|${trackedStatus}`;
+    if (handledStatus.current === key) return;
+    handledStatus.current = key;
+    const ahead = trackingAheadOfOrder(
+      { status: orderStatus, delivery_status: orderDeliveryStatus },
+      { order_status: trackedOrderStatus, status: trackedStatus },
+    );
+    if (!ahead) return;
+    void refetch();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.list() });
+  }, [trackedOrderStatus, trackedStatus, orderStatus, orderDeliveryStatus, refetch, queryClient]);
 
   const [confirmCancel, setConfirmCancel] = useState(false);
 
@@ -127,6 +142,14 @@ export default function OrderDetailScreen() {
   // finished. A race (picked up while the dialog is open) still answers 422
   // `already_dispatched`, handled below.
   const cancellable = order.can_cancel;
+
+  // The badge follows tracking (polled more often) while the order is open; a
+  // final order (e.g. just cancelled here) keeps its own status.
+  const trackedShown = tracking.data?.order_status;
+  const shownStatus: OrderStatus =
+    order.status !== 'cancelled' && order.status !== 'delivered' && trackedShown && trackedShown in STATUS_VARIANT
+      ? (trackedShown as OrderStatus)
+      : order.status;
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -169,8 +192,8 @@ export default function OrderDetailScreen() {
               </View>
 
               <Badge
-                label={t(`common.status.${order.status}`, { defaultValue: order.status })}
-                variant={STATUS_VARIANT[order.status] ?? 'muted'}
+                label={t(`common.status.${shownStatus}`, { defaultValue: shownStatus })}
+                variant={STATUS_VARIANT[shownStatus] ?? 'muted'}
               />
             </View>
 

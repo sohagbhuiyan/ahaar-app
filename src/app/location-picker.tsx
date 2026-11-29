@@ -1,4 +1,3 @@
-import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +47,7 @@ import {
   newSearchSession,
   type PlaceLookup,
 } from '@/lib/location/lookup';
+import { Location } from '@/lib/location/expoLocation';
 import { countryName } from '@/lib/location/labels';
 import { useDeviceLocation } from '@/lib/location/useDeviceLocation';
 import {

@@ -16,7 +16,8 @@
  * — never assumed. A position whose street can't be looked up still resolves:
  * the coordinates are kept and `needsTyping` tells the form to ask for the rest.
  */
-import * as Location from 'expo-location';
+import type * as LocationTypes from 'expo-location';
+import { Location } from './expoLocation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
@@ -64,7 +65,7 @@ const IDLE: DeviceLocationState = {
 };
 
 /** A fresh fix, or the last known one when a fresh one fails or takes too long. */
-async function findPosition(timeoutMs: number): Promise<Location.LocationObject | null> {
+async function findPosition(timeoutMs: number): Promise<LocationTypes.LocationObject | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs);

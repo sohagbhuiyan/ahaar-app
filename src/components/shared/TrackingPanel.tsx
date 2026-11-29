@@ -11,6 +11,7 @@ import {
   customerTimeline,
   etaLabel,
   hasMap,
+  isTrackingLive,
   kitchenStep,
   trackingStatusHint,
   trackingStatusLabel,
@@ -109,7 +110,7 @@ export function StatusHero({ tracking, refreshing }: { tracking: Tracking; refre
               {label}
             </Text>
           </View>
-          {tracking.is_live ? (
+          {isTrackingLive(tracking) ? (
             <LivePill />
           ) : (
             <Badge label={label} variant={trackingStatusTone(tracking.status)} />

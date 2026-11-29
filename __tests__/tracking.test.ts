@@ -3,18 +3,25 @@ import { QueryClient } from '@tanstack/react-query';
 import { normalizeTracking } from '@/lib/api/endpoints/tracking';
 import type { Tracking } from '@/lib/api/types/tracking';
 import { invalidateForPush, parsePushData, routeForPush } from '@/lib/notifications/routing';
-import { trackingRefetchInterval } from '@/lib/query/hooks/useTracking';
+import { ordersRefetchInterval } from '@/lib/query/hooks/useOrders';
+import { isMealInFlightToday, mealsRefetchInterval, MEAL_LIST_POLL_MS } from '@/lib/query/hooks/useMenu';
+import { IDLE_POLL_MS, trackingRefetchInterval } from '@/lib/query/hooks/useTracking';
 import { queryKeys } from '@/lib/query/keys';
 import {
   customerTimeline,
   etaLabel,
   etaMinutes,
+  fitPoints,
+  isLiveStatus,
+  isOrderActive,
   isOrderInFlight,
+  isTrackingLive,
   kitchenStep,
   KNOWN_TRACKING_STATUSES,
   orderHasTracking,
   routeLine,
   STAFF_ONLY_TIMELINE_STEPS,
+  trackingAheadOfOrder,
   trackingStatusLabel,
 } from '@/lib/tracking/status';
 import ar from '@/lib/i18n/locales/ar/tracking.json';
@@ -80,9 +87,25 @@ describe('trackingRefetchInterval', () => {
     expect(trackingRefetchInterval(live, false)).toBe(false);
   });
 
-  it('stops when the server sends null, or before the first read', () => {
-    expect(trackingRefetchInterval(trackingFixture({ poll_seconds: null }), true)).toBe(false);
+  it('stops once final, or before the first read', () => {
+    expect(trackingRefetchInterval(trackingFixture({ poll_seconds: null, is_final: true }), true)).toBe(false);
+    // Final wins even if a stale payload still carries an interval.
+    expect(trackingRefetchInterval(trackingFixture({ poll_seconds: 15, is_final: true }), true)).toBe(false);
     expect(trackingRefetchInterval(undefined, true)).toBe(false);
+  });
+
+  it('keeps an idle 30 s poll for a non-final payload without poll_seconds', () => {
+    // pending/confirmed/searching_rider before a rider: the screen must see the accept.
+    const idle = trackingFixture({ status: 'searching_rider', is_live: false, poll_seconds: null });
+    expect(trackingRefetchInterval(idle, true)).toBe(IDLE_POLL_MS);
+    expect(IDLE_POLL_MS).toBe(30_000);
+    expect(trackingRefetchInterval(idle, false)).toBe(false);
+  });
+
+  it('follows the server: ~30 s idle, ~15 s live, never a hot loop', () => {
+    expect(trackingRefetchInterval(trackingFixture({ status: 'assigned', poll_seconds: 30 }), true)).toBe(30_000);
+    expect(trackingRefetchInterval(trackingFixture({ status: 'accepted', poll_seconds: 15 }), true)).toBe(15_000);
+    expect(trackingRefetchInterval({ ...trackingFixture(), poll_seconds: 1 }, true)).toBe(5_000);
   });
 });
 
@@ -140,6 +163,95 @@ describe('order helpers', () => {
   it('tracks instant orders only', () => {
     expect(orderHasTracking({ type: 'instant', status: 'confirmed', delivery_status: 'assigned' })).toBe(true);
     expect(orderHasTracking({ type: 'extra', status: 'confirmed', delivery_status: null })).toBe(false);
+  });
+
+  it('tracks a non-final instant order before any rider, so the accept shows up', () => {
+    expect(orderHasTracking({ type: 'instant', status: 'pending', delivery_status: null })).toBe(true);
+    expect(orderHasTracking({ type: 'instant', status: 'confirmed', delivery_status: null })).toBe(true);
+    // Finished: only when there was a delivery leg to show.
+    expect(orderHasTracking({ type: 'instant', status: 'delivered', delivery_status: 'delivered' })).toBe(true);
+    expect(orderHasTracking({ type: 'instant', status: 'cancelled', delivery_status: null })).toBe(false);
+  });
+
+  it('knows which orders can still change (list polling)', () => {
+    const now = new Date(2026, 10, 29, 12, 0);
+    const base = { delivery_date: '2026-11-29' };
+    expect(isOrderActive({ ...base, status: 'confirmed', delivery_status: null }, now)).toBe(true);
+    expect(isOrderActive({ ...base, status: 'dispatched', delivery_status: 'on_the_way' }, now)).toBe(true);
+    expect(isOrderActive({ ...base, status: 'pending', delivery_status: null }, now)).toBe(true);
+    expect(isOrderActive({ ...base, status: 'delivered', delivery_status: 'delivered' }, now)).toBe(false);
+    expect(isOrderActive({ ...base, status: 'cancelled', delivery_status: null }, now)).toBe(false);
+    expect(isOrderActive({ ...base, status: 'confirmed', delivery_status: 'failed' }, now)).toBe(false);
+    // An abandoned checkout for a long-gone day doesn't keep the list polling.
+    expect(isOrderActive({ delivery_date: '2026-11-01', status: 'pending', delivery_status: null }, now)).toBe(false);
+  });
+
+  it('polls the orders list only while something is moving and the app is in front', () => {
+    const now = new Date(2026, 10, 29, 12, 0);
+    const page = (orders: Record<string, unknown>[]) => ({
+      pages: [{ data: orders, meta: { current_page: 1, last_page: 1 } }],
+      pageParams: [1],
+    });
+    const moving = page([
+      { status: 'delivered', delivery_status: 'delivered', delivery_date: '2026-11-29' },
+      { status: 'confirmed', delivery_status: 'accepted', delivery_date: '2026-11-29' },
+    ]);
+    const settled = page([{ status: 'delivered', delivery_status: 'delivered', delivery_date: '2026-11-29' }]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(ordersRefetchInterval(moving as any, true, now)).toBe(30_000);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(ordersRefetchInterval(moving as any, false, now)).toBe(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(ordersRefetchInterval(settled as any, true, now)).toBe(false);
+    expect(ordersRefetchInterval(undefined, true, now)).toBe(false);
+  });
+
+  it('spots when tracking is ahead of the cached order', () => {
+    const order = { status: 'confirmed' as const, delivery_status: 'searching_rider' as const };
+    expect(trackingAheadOfOrder(order, { order_status: 'confirmed', status: 'searching_rider' })).toBe(false);
+    // The rider accepted: delivery leg moved, money status didn't.
+    expect(trackingAheadOfOrder(order, { order_status: 'confirmed', status: 'accepted' })).toBe(true);
+    expect(trackingAheadOfOrder(order, { order_status: 'dispatched', status: 'searching_rider' })).toBe(true);
+    // Order-level steps (not a delivery_status) alone never trigger a re-read.
+    expect(
+      trackingAheadOfOrder({ status: 'confirmed', delivery_status: null }, { order_status: 'confirmed', status: 'confirmed' }),
+    ).toBe(false);
+  });
+});
+
+describe('live status helpers', () => {
+  it('treats accepted onwards as live', () => {
+    expect(isLiveStatus('accepted')).toBe(true);
+    expect(isLiveStatus('heading_to_pickup')).toBe(true);
+    expect(isLiveStatus('on_the_way')).toBe(true);
+    expect(isLiveStatus('assigned')).toBe(false);
+    expect(isLiveStatus('searching_rider')).toBe(false);
+    expect(isLiveStatus('delivered')).toBe(false);
+  });
+
+  it('shows live for an accepted rider with a position, never once final', () => {
+    const accepted = trackingFixture({ status: 'accepted', is_live: false });
+    expect(isTrackingLive(accepted)).toBe(true);
+    expect(isTrackingLive({ ...accepted, rider_location: null })).toBe(false);
+    expect(isTrackingLive(trackingFixture({ status: 'accepted', is_live: true }))).toBe(true);
+    expect(isTrackingLive(trackingFixture({ status: 'delivered', is_live: true, is_final: true }))).toBe(false);
+  });
+
+  it('frames rider + destination, plus the kitchen while heading there', () => {
+    const toCustomer = trackingFixture();
+    expect(fitPoints(toCustomer)).toEqual([
+      { latitude: 24.71, longitude: 46.67 },
+      { latitude: 24.72, longitude: 46.68 },
+    ]);
+    const toKitchen = trackingFixture({
+      status: 'heading_to_pickup',
+      route: { towards: 'pickup', polyline: null, distance_m: 900, duration_s: 120, eta: null, source: 'estimate' },
+    });
+    expect(fitPoints(toKitchen)).toHaveLength(3);
+    // Accepted, no route yet: still before pickup → kitchen in frame.
+    expect(fitPoints(trackingFixture({ status: 'accepted', route: null }))).toHaveLength(3);
+    // No rider yet: every pin.
+    expect(fitPoints(trackingFixture({ status: 'searching_rider', rider_location: null }))).toHaveLength(2);
   });
 });
 
@@ -332,5 +444,27 @@ describe('push routing for the kitchen and route statuses', () => {
     for (const type of ['job.updated', 'run.ready', 'order.new', 'dispatch.attention']) {
       expect(parsePushData({ type, order_id: '1', run_id: '2' })).toBeNull();
     }
+  });
+});
+
+describe('meal plan deliveries', () => {
+  const meal = (over: Partial<Tracking>): Tracking =>
+    ({ subject: 'delivery', status: 'packed', is_live: false, is_final: false, poll_seconds: null, ...over }) as Tracking;
+
+  it('honours a null poll for a meal (another day), but follows one on the road', () => {
+    expect(trackingRefetchInterval(meal({}), true)).toBe(false);
+    expect(trackingRefetchInterval(meal({ status: 'out_for_delivery', poll_seconds: 30 }), true)).toBe(30_000);
+    expect(trackingRefetchInterval(meal({ subject: 'order', status: 'confirmed' }), true)).toBe(IDLE_POLL_MS);
+  });
+
+  it('polls the meal list only while today has a meal on its way and the app is open', () => {
+    const today = '2026-11-29';
+    const moving = { status: 'out_for_delivery', delivery_date: today } as const;
+    const done = { status: 'delivered', delivery_date: today } as const;
+    const tomorrow = { status: 'scheduled', delivery_date: '2026-11-30' } as const;
+    expect(isMealInFlightToday(moving as never, today)).toBe(true);
+    expect(mealsRefetchInterval([moving, done] as never, true, today)).toBe(MEAL_LIST_POLL_MS);
+    expect(mealsRefetchInterval([moving] as never, false, today)).toBe(false);
+    expect(mealsRefetchInterval([done, tomorrow] as never, true, today)).toBe(false);
   });
 });

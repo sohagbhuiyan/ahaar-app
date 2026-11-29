@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +16,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, SkeletonText } from '@/com
 import { isApiError } from '@/lib/api/types/common';
 import { formatDayHeading } from '@/lib/deliveries';
 import { useDelivery, useDeliveryTracking } from '@/lib/query/hooks';
+import { queryKeys } from '@/lib/query/keys';
 import { slotWindow } from '@/lib/slots';
 import { trackingStatusLabel, trackingStatusTone } from '@/lib/tracking/status';
 
@@ -35,6 +38,20 @@ export default function DeliveryDetailScreen() {
   const tracking = useDeliveryTracking(id, { focused: useIsFocused() });
 
   const { data, isLoading, isFetching, isError, error, refetch } = delivery;
+
+  // The tracking poll sees the driver move the meal on (loaded → on the road →
+  // delivered) before this screen's record does. Re-read the meal and the
+  // meal list then, once per change, so the badge and actions follow.
+  const qc = useQueryClient();
+  const trackedStatus = tracking.data?.status;
+  const handledStatus = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!trackedStatus || !data?.status || handledStatus.current === trackedStatus) return;
+    handledStatus.current = trackedStatus;
+    if (trackedStatus !== data.status) {
+      void qc.invalidateQueries({ queryKey: queryKeys.menu.all() });
+    }
+  }, [trackedStatus, data?.status, qc]);
 
   if (isLoading) {
     return (
