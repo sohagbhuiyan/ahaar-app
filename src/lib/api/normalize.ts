@@ -62,17 +62,16 @@ import type { Paginated, PaginationMeta } from './types/common';
 /**
  * Fallback for the rare payload that omits `currency`.
  *
- * EUR because that is what the API actually emits: `config('payments.currency')`
- * is 'EUR' and `GET /plans` returns `"currency":"EUR"`.
+ * SAR because that is what the API emits: `config('payments.currency')` is
+ * 'SAR' and `GET /plans` returns `"currency":"SAR"`.
  *
  * **This is data, not a display value.** Nothing in the UI reads it. Ahaar sells
  * in Saudi Arabia, so every amount is rendered as SAR by `formatMoney` in
  * `lib/utils.ts`, which ignores the payload's currency entirely. The field is
  * kept on the normalised entities because it is a true statement about what the
- * gateway will charge, and dropping it would hide a real discrepancy between the
- * charged currency and the displayed one.
+ * gateway will charge.
  */
-export const FALLBACK_CURRENCY = 'EUR';
+export const FALLBACK_CURRENCY = 'SAR';
 
 /** Money/number coercion. Accepts the API's decimal strings and real numbers. */
 export function toNumber(value: unknown): number {

@@ -2,6 +2,13 @@
   "goBack": "رجوع",
   "avatar": "الصورة الرمزية",
   "loadMore": "عرض المزيد",
+  "phone": {
+    "countryButton": "رمز الدولة: {{country}}، +{{dial}}. اضغط للتغيير",
+    "pickerTitle": "اختر رمز الدولة",
+    "searchLabel": "ابحث عن دولة",
+    "searchPlaceholder": "ابحث باسم الدولة أو الرمز",
+    "noResults": "لا توجد دولة مطابقة"
+  },
   "password": {
     "show": "إظهار كلمة المرور",
     "hide": "إخفاء كلمة المرور"

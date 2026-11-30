@@ -27,6 +27,7 @@ import {
   InlineError,
   Input,
   PasswordInput,
+  PhoneInput,
   Separator,
   Sheet,
   SkeletonText,
@@ -58,6 +59,7 @@ import {
   useUpdateProfile,
 } from '@/lib/query/hooks';
 import { locationPickerHref } from '@/lib/location/picker';
+import { normalizePhone } from '@/lib/phone';
 import { slotWindow } from '@/lib/slots';
 import { useAuthPromptStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -82,9 +84,8 @@ function makeSchema(t: TFunction) {
       .max(190, t('common.validation.maxLength', { max: 190 })),
     phone: z
       .string()
-      .max(32, t('common.validation.maxLength', { max: 32 }))
       .optional()
-      .or(z.literal('')),
+      .refine((v) => !v || normalizePhone(v) !== null, t('common.validation.phone')),
   });
 }
 
@@ -181,7 +182,10 @@ export default function ProfileScreen() {
     const payload: Record<string, string | null> = {};
     if (values.name !== user.name) payload.name = values.name;
     if (values.email !== user.email) payload.email = values.email;
-    if ((values.phone || null) !== user.phone) payload.phone = values.phone || null;
+    // E.164 on both sides: a legacy stored "05…" that is the same number is not resent.
+    const phone = normalizePhone(values.phone);
+    const stored = normalizePhone(user.phone) ?? user.phone;
+    if (phone !== stored) payload.phone = phone;
 
     if (Object.keys(payload).length === 0) {
       toast(t('profile.toast.nothingToSave'));
@@ -383,15 +387,13 @@ export default function ProfileScreen() {
                 control={control}
                 name="phone"
                 render={({ field: { onChange, onBlur, value }, fieldState }) => (
-                  <Input
+                  <PhoneInput
                     label={t('profile.phone')}
                     hint={t('profile.phoneHint')}
                     value={value ?? ''}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={fieldState.error?.message}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
                   />
                 )}
               />

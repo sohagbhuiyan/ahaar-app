@@ -2,6 +2,13 @@
   "goBack": "Go back",
   "avatar": "Avatar",
   "loadMore": "Load more",
+  "phone": {
+    "countryButton": "Country code: {{country}}, +{{dial}}. Tap to change",
+    "pickerTitle": "Choose country code",
+    "searchLabel": "Search countries",
+    "searchPlaceholder": "Search country or code",
+    "noResults": "No matching country"
+  },
   "password": {
     "show": "Show password",
     "hide": "Hide password"

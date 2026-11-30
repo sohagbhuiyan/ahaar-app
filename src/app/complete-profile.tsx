@@ -11,10 +11,11 @@ import { toast } from 'sonner-native';
 import { z } from 'zod';
 
 import { LocationPill, LocationSheet, ScreenHeader } from '@/components/shared';
-import { Button, Card, InlineError, Input, SkeletonText } from '@/components/ui';
+import { Button, Card, InlineError, Input, PhoneInput, SkeletonText } from '@/components/ui';
 import * as profileApi from '@/lib/api/endpoints/profile';
 import type { UpdateProfilePayload } from '@/lib/api/types/auth';
 import { isApiError } from '@/lib/api/types/common';
+import { normalizePhone } from '@/lib/phone';
 import { useCurrentLocation, useLogout, useProfile, useUpdateProfile } from '@/lib/query/hooks';
 import { queryKeys } from '@/lib/query/keys';
 import { useAuthStore } from '@/lib/store';
@@ -31,7 +32,7 @@ function makeSchema(t: TFunction) {
       .string()
       .trim()
       .min(1, t('profile.complete.errors.phoneRequired'))
-      .regex(/^\+?[0-9][0-9\s-]{6,18}[0-9]$/, t('profile.complete.errors.phone')),
+      .refine((v) => normalizePhone(v) !== null, t('profile.complete.errors.phone')),
   });
 }
 
@@ -96,9 +97,11 @@ export default function CompleteProfileScreen() {
 
     // Only what changed: resending an unchanged phone clears its verification.
     const payload: UpdateProfilePayload = {};
-    const phone = values.phone.replace(/[\s-]/g, '');
+    // E.164 on both sides, so a legacy stored "05…" that is the same number is not resent.
+    const phone = normalizePhone(values.phone) ?? values.phone;
+    const stored = normalizePhone(user.phone) ?? user.phone ?? '';
     if (values.name.trim() !== user.name) payload.name = values.name.trim();
-    if (phone !== (user.phone ?? '')) payload.phone = phone;
+    if (phone !== stored) payload.phone = phone;
 
     setFinishing(true);
     try {
@@ -179,16 +182,13 @@ export default function CompleteProfileScreen() {
                 control={control}
                 name="phone"
                 render={({ field: { onChange, onBlur, value }, fieldState }) => (
-                  <Input
+                  <PhoneInput
                     label={t('profile.complete.phone')}
                     hint={t('profile.complete.phoneHint')}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={fieldState.error?.message}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    placeholder="+966 5X XXX XXXX"
                     testID="complete-profile-phone"
                   />
                 )}

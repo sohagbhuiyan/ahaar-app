@@ -31,15 +31,15 @@ export const CURRENCY_CODE = 'SAR';
  * currency code and the device locale. Building the string here instead
  * guarantees the literal prefix "SAR" on every device, which is what the
  * storefront is specified to show, and makes it impossible for a symbol to
- * reappear because some payload said "EUR".
+ * reappear because of a payload's currency code.
  *
  * ── Why the API's `currency` field is ignored ───────────────────────────────
- * The backend's `config('payments.currency')` is EUR, so every payload says
- * `"currency":"EUR"`. Ahaar sells in Saudi Arabia and both the web app and this
- * one present SAR, so display is pinned to SAR and the payload's value is kept
- * only as data (see `FALLBACK_CURRENCY` in `api/normalize.ts`). Note this means
- * the displayed currency and the *charged* currency disagree until the backend
- * config is changed — a backend concern, not a formatting one.
+ * The backend's `config('payments.currency')` is SAR, so every payload says
+ * `"currency":"SAR"` — the charged currency and the displayed one agree. Ahaar
+ * sells in Saudi Arabia and both the web app and this one present SAR, so
+ * display stays pinned to SAR and the payload's value is kept only as data (see
+ * `FALLBACK_CURRENCY` in `api/normalize.ts`): a stray code from an old row can
+ * never change what the customer reads.
  *
  * Digits: whole amounts render as `SAR 50`, fractional ones keep both decimals
  * (`SAR 4.50`), so a price is never silently rounded away.

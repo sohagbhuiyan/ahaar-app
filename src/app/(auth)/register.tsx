@@ -10,8 +10,9 @@ import { z } from 'zod';
 
 import { AhaarLogo } from '@/components/shared/AhaarLogo';
 import { GoogleSignInButton } from '@/components/shared/GoogleSignInButton';
-import { Button, InlineError, Input, PasswordInput } from '@/components/ui';
+import { Button, InlineError, Input, PasswordInput, PhoneInput } from '@/components/ui';
 import { verifyEmailRoute } from '@/lib/auth/verifyEmailRoute';
+import { normalizePhone } from '@/lib/phone';
 import { useRegister } from '@/lib/query/hooks';
 
 /**
@@ -23,7 +24,11 @@ const schema = z
   .object({
     name: z.string().min(2, 'minLength:2').max(120, 'maxLength:120'),
     email: z.string().min(1, 'required').email('email'),
-    phone: z.string().max(32, 'maxLength:32').optional().or(z.literal('')),
+    // Optional; when given it must be a valid number (sent as E.164).
+    phone: z
+      .string()
+      .optional()
+      .refine((v) => !v || normalizePhone(v) !== null, 'phone'),
     password: z.string().min(8, 'minLength:8'),
     password_confirmation: z.string().min(1, 'required'),
   })
@@ -81,8 +86,8 @@ export default function RegisterScreen() {
     if (register.isPending) return;
     register.mutate({
       ...values,
-      // Send `undefined` rather than "" so Laravel's `nullable` rule applies.
-      phone: values.phone || undefined,
+      // E.164, or `undefined` rather than "" so Laravel's `nullable` rule applies.
+      phone: normalizePhone(values.phone) ?? undefined,
     });
   };
 
@@ -160,16 +165,13 @@ export default function RegisterScreen() {
                 control={control}
                 name="phone"
                 render={({ field: { onChange, onBlur, value }, fieldState }) => (
-                  <Input
+                  <PhoneInput
                     label={t('auth.fields.phone')}
                     hint={t('common.states.optional')}
                     value={value ?? ''}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={validationMessage(t, fieldState.error?.message)}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    textContentType="telephoneNumber"
                   />
                 )}
               />

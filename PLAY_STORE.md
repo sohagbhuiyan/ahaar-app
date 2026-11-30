@@ -19,17 +19,14 @@ Everything needed to prepare, build and publish the AHAAR Android app.
 
 These will either fail review, mis-charge customers, or leave you blind in production. Nothing else in this document matters until these are closed.
 
-### 1. Charged currency does not match displayed currency
+### 1. Charged currency matches displayed currency — ✅ resolved in code, pending gateway confirmation
 
-**The app shows every price as `SAR`. The API charges in `EUR`.** A plate advertised as "SAR 45" is billed as €45 — roughly four times the advertised price.
+**Resolved in code (2026-11-30):** the backend's `payments.currency` is now `SAR`, and the live API reports `"currency":"SAR"`. The app shows every price as `SAR` and the API charges in `SAR`, so the earlier "SAR-displayed vs EUR-charged" mismatch is gone.
 
-- Display side: `formatMoney()` in `src/lib/utils.ts` pins the `SAR` prefix and deliberately ignores the `currency` field in every payload.
-- Charge side: `config/payments.php` → `'currency' => env('PAYMENT_CURRENCY', 'EUR')`.
+- Display side: `formatMoney()` in `src/lib/utils.ts` pins the `SAR` prefix and deliberately ignores the `currency` field in every payload; the app's fallback for a payload without one (`FALLBACK_CURRENCY` in `src/lib/api/normalize.ts`) is `SAR` too.
+- Charge side: `config/payments.php` → `payments.currency` = `SAR`.
 
-This has been made configurable but **deliberately left on `EUR`**, so no live payment behaviour changes without an explicit decision. Before release, set `PAYMENT_CURRENCY` in the backend `.env`:
-
-- **`PAYMENT_CURRENCY=SAR`** — matches the storefront. First confirm the live gateway settles SAR. Stripe does. Mollie is EUR-centric and must be verified for your account.
-- Or change both clients to display EUR, which contradicts the Saudi market the catalogue is written for.
+**Still open:** confirm the live payment gateway, once one is chosen, settles SAR for your account (Stripe does; verify any other provider) before taking real card payments.
 
 Existing rows keep the currency they were written with; this only affects new orders.
 
@@ -583,7 +580,7 @@ Make sure the test account has a saved delivery address inside a covered area, o
 
 ### Pre-build
 
-- [ ] **Blocker 1** — `PAYMENT_CURRENCY` decided and set on the backend
+- [x] **Blocker 1** — `payments.currency` set to `SAR` on the backend (confirm the live gateway settles SAR)
 - [ ] **Blocker 2** — `EXPO_PUBLIC_SENTRY_DSN` set as an EAS production env var
 - [ ] **Blocker 3** — `GOOGLE_MAPS_ANDROID_API_KEY` set as an EAS env var **and restricted** by package + SHA-1
 - [ ] **Blocker 4** — Play App Signing SHA-1 added to the Android OAuth client

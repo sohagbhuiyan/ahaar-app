@@ -16,7 +16,7 @@ const fromApi = (extra: Record<string, unknown> = {}) =>
     image_url: 'https://api.ahaar.store/storage/plan/rice.png',
     duration_days: 15,
     price: '349.00',
-    currency: 'EUR',
+    currency: 'SAR',
     ...extra,
   });
 
@@ -33,7 +33,7 @@ describe('PlanCard', () => {
     expect(screen.getByText('Fresh rice meals, every day.')).toBeTruthy();
     // The long description belongs to the detail screen, not the card.
     expect(screen.queryByText(/long description/)).toBeNull();
-    // SAR, even though the API says EUR.
+    // SAR, the currency the API reports and charges.
     expect(screen.getByText('SAR 349')).toBeTruthy();
     expect(screen.getByText('Choose plan')).toBeTruthy();
   });

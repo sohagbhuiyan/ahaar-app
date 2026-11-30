@@ -50,6 +50,7 @@ import {
   dietTagLabelKey,
   humanise,
 } from "@/lib/constants/diet";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { formatMoney } from "@/lib/utils";
 
 /** Phone numbers and emails read left to right inside Arabic text. */
@@ -173,8 +174,11 @@ export default function AccountScreen() {
                     {user?.email ? ltr(user.email) : ""}
                   </Text>
                   {user?.phone ? (
-                    <Text className="mt-0.5 text-xs text-white/75">
-                      {ltr(user.phone)}
+                    <Text
+                      className="mt-0.5 text-xs text-white/75"
+                      style={{ writingDirection: "ltr" }}
+                    >
+                      {ltr(formatPhoneDisplay(user.phone))}
                     </Text>
                   ) : null}
                 </View>

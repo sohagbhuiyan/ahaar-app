@@ -22,13 +22,14 @@ import {
   Card,
   EmptyState,
   InlineError,
-  Input,
+  PhoneInput,
   Separator,
   Stepper,
 } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
 import type { Order } from '@/lib/api/types/order';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
+import { normalizePhone } from '@/lib/phone';
 import {
   CASH_GATEWAY,
   isCashAllowedForAmount,
@@ -50,9 +51,6 @@ import { useAuthPromptStore, useInstantOrderStore } from '@/lib/store';
 import { formatLongDate, formatMoney, todayISO } from '@/lib/utils';
 
 const newAttemptKey = () => `cart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
-/** Same rule as `CheckoutCartRequest::PHONE_PATTERN`. */
-const PHONE_PATTERN = /^\+?[0-9][0-9\s-]{6,18}[0-9]$/;
 
 /** How far ahead the day strip offers. Beyond this, cutoffs are meaningless. */
 const LOOKAHEAD_DAYS = 14;
@@ -224,7 +222,9 @@ export default function InstantOrderScreen() {
     if (!deliveryDate || slotId === null || isEmpty) return;
     setSubmitError(null);
 
-    if (needsPhone && !PHONE_PATTERN.test(phone.trim())) {
+    // Same rule as the API's `App\Support\Phone`; sent as E.164.
+    const e164 = normalizePhone(phone);
+    if (needsPhone && e164 === null) {
       setPhoneError(t('ordering.cart.phoneInvalid'));
       return;
     }
@@ -241,7 +241,7 @@ export default function InstantOrderScreen() {
           slot_id: slotId,
           address_id: effectiveAddressId,
           expected_total: total,
-          ...(needsPhone ? { phone: phone.trim() } : {}),
+          ...(needsPhone && e164 ? { phone: e164 } : {}),
           // Omitted unless cash is chosen, so the API uses its default gateway.
           ...(useCash ? { gateway: CASH_GATEWAY } : {}),
         },
@@ -491,13 +491,11 @@ export default function InstantOrderScreen() {
         {needsPhone ? (
           <View className="mt-6 px-5">
             <StepLabel n={4} label={t('ordering.cart.phone')} />
-            <Input
+            <PhoneInput
               testID="order-phone"
               value={phone}
               onChangeText={setPhone}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              placeholder="+966 5x xxx xxxx"
+              accessibilityLabel={t('ordering.cart.phone')}
               hint={t('ordering.cart.phoneHint')}
               error={phoneError ?? undefined}
             />

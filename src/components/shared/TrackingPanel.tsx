@@ -7,6 +7,7 @@ import { toast } from 'sonner-native';
 import { Badge, Button, Card, Skeleton } from '@/components/ui';
 import type { Tracking, TrackingTimelineStep } from '@/lib/api/types/tracking';
 import { formatDate, formatTime } from '@/lib/i18n/format';
+import { phoneTelUrl } from '@/lib/phone';
 import {
   customerTimeline,
   etaLabel,
@@ -194,8 +195,9 @@ export function RiderCard({ tracking }: { tracking: Tracking }) {
     .join(' · ');
 
   const call = async () => {
-    if (!rider.phone) return;
-    const url = `tel:${rider.phone.replace(/[^\d+]/g, '')}`;
+    // E.164 when parseable, so a legacy local number still dials the right country.
+    const url = phoneTelUrl(rider.phone);
+    if (!url) return;
     try {
       await Linking.openURL(url);
     } catch {

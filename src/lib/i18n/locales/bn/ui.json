@@ -2,6 +2,13 @@
   "goBack": "পেছনে যান",
   "avatar": "অবতার",
   "loadMore": "আরও দেখুন",
+  "phone": {
+    "countryButton": "দেশের কোড: {{country}}, +{{dial}}। বদলাতে ট্যাপ করুন",
+    "pickerTitle": "দেশের কোড বেছে নিন",
+    "searchLabel": "দেশ খুঁজুন",
+    "searchPlaceholder": "দেশের নাম বা কোড লিখুন",
+    "noResults": "মিলে এমন কোনো দেশ নেই"
+  },
   "password": {
     "show": "পাসওয়ার্ড দেখান",
     "hide": "পাসওয়ার্ড লুকান"
