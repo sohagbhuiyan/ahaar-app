@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
@@ -12,6 +12,7 @@ import {
   COMMENT_MIN_LENGTH,
   type MediaComment,
 } from '@/lib/api/types/media';
+import { useKeyboardOpen } from '@/lib/hooks/useKeyboardOpen';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { useCreateMediaComment, useIsSignedIn } from '@/lib/query/hooks';
 import { colors } from '@/lib/theme';
@@ -155,26 +156,4 @@ export function MediaCommentComposer({ videoId }: { videoId: number }) {
       ) : null}
     </View>
   );
-}
-
-function useKeyboardOpen(): boolean {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    // iOS reports before the animation, Android only after it.
-    const show = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setOpen(true),
-    );
-    const hide = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setOpen(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  return open;
 }

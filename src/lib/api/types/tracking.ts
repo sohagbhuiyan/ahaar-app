@@ -6,6 +6,7 @@
  * privacy rule: the rider's position and phone only appear while the delivery
  * is live, and the plate arrives already masked ("•••234").
  */
+import type { ChatSummary } from './chat';
 
 /**
  * Every step a timeline row (or the payload's `status`) can carry.
@@ -147,9 +148,12 @@ export interface Tracking {
   cash_due?: number | null;
   /** Poll at this interval while set; stop when null. */
   poll_seconds: number | null;
+  /** Instant orders: the rider chat's state and unread count; null → no chat (hide the button). */
+  chat: ChatSummary | null;
 }
 
 /** `data` block of a customer push (FCM data values are always strings). */
 export type PushData =
   | { type: 'order.status'; order_id: string; status?: string }
-  | { type: 'delivery.status'; delivery_id: string; status?: string };
+  | { type: 'delivery.status'; delivery_id: string; status?: string }
+  | { type: 'chat.message'; order_id: string; message_id?: string };

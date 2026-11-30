@@ -4,6 +4,8 @@
  *
  *   order.status    { order_id, status }     → order + list + tracking; tap → orders/[id]
  *   delivery.status { delivery_id, status }  → delivery + list + tracking; tap → deliveries/[id]
+ *   chat.message    { order_id, message_id } → chat + tracking (badge); tap → orders/[id]/chat;
+ *                                              no banner while that chat is on screen
  *
  * `status` is informational only and never changes the routing: for orders a
  * delivery_status or the kitchen's `preparing` / `ready_for_pickup`; for
@@ -35,7 +37,36 @@ export function parsePushData(data: unknown): PushData | null {
   if (d.type === 'delivery.status' && isId(d.delivery_id)) {
     return { type: 'delivery.status', delivery_id: String(d.delivery_id), status };
   }
+  if (d.type === 'chat.message' && isId(d.order_id)) {
+    return {
+      type: 'chat.message',
+      order_id: String(d.order_id),
+      message_id: isId(d.message_id) ? String(d.message_id) : undefined,
+    };
+  }
   return null;
+}
+
+/**
+ * Whether a push arriving in the foreground shows its banner. A silent push
+ * never does; a `chat.message` for the conversation already on screen
+ * doesn't either (the open chat refetches instead).
+ */
+export function shouldPresentPush(
+  content: { title?: string | null; body?: string | null; data?: unknown },
+  activeChatOrderId: string | null,
+): boolean {
+  if (isSilentPush(content)) return false;
+  const data = parsePushData(content.data);
+  return !(data?.type === 'chat.message' && activeChatOrderId !== null && data.order_id === activeChatOrderId);
+}
+
+/** Chat pushes are never stored in the inbox, so they don't touch the bell. */
+export function pushAddsInboxRow(
+  content: { title?: string | null; body?: string | null },
+  data: PushData | null,
+): boolean {
+  return !isSilentPush(content) && data?.type !== 'chat.message';
 }
 
 /**
@@ -72,6 +103,12 @@ export function pushDataForNotification(notification: AppNotification): PushData
 
 /** "Refetch now" — the push is the server telling us something moved. */
 export function invalidateForPush(queryClient: QueryClient, data: PushData): void {
+  if (data.type === 'chat.message') {
+    // The thread, if it is open; the tracking payload carries the unread badge.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.chat(data.order_id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.tracking(data.order_id) });
+    return;
+  }
   if (data.type === 'order.status') {
     void queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(data.order_id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.orders.list() });
@@ -86,10 +123,16 @@ export function invalidateForPush(queryClient: QueryClient, data: PushData): voi
 
 export type PushRoute =
   | { pathname: '/orders/[id]'; params: { id: string } }
+  | { pathname: '/orders/[id]/chat'; params: { id: string } }
   | { pathname: '/deliveries/[id]'; params: { id: string } };
 
 export function routeForPush(data: PushData): PushRoute {
-  return data.type === 'order.status'
-    ? { pathname: '/orders/[id]', params: { id: data.order_id } }
-    : { pathname: '/deliveries/[id]', params: { id: data.delivery_id } };
+  switch (data.type) {
+    case 'order.status':
+      return { pathname: '/orders/[id]', params: { id: data.order_id } };
+    case 'chat.message':
+      return { pathname: '/orders/[id]/chat', params: { id: data.order_id } };
+    default:
+      return { pathname: '/deliveries/[id]', params: { id: data.delivery_id } };
+  }
 }

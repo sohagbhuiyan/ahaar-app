@@ -173,6 +173,8 @@ function RootLayout() {
                       flip-flops to `/orders/index` on incremental type generation. */}
                   <Stack.Screen name="orders" />
                   <Stack.Screen name="orders/[id]" />
+                  {/* The chat with the rider of one instant order. */}
+                  <Stack.Screen name="orders/[id]/chat" />
                   <Stack.Screen name="plan/[id]" />
                   <Stack.Screen name="food/[id]" />
                   <Stack.Screen name="packages" />

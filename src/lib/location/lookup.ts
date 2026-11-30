@@ -10,6 +10,7 @@ import type * as LocationTypes from 'expo-location';
 import { Location } from './expoLocation';
 
 import { reverseGeocode } from '../api/endpoints/geo';
+import { uuidV4 } from '../id';
 import type { GeoPlace, LocationSource } from '../api/types/geo';
 import {
   composeAddress,
@@ -86,8 +87,5 @@ export async function lookupPlace(
 
 /** A UUID v4 grouping one search with the result it ends in — Google bills them as one. */
 export function newSearchSession(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
-    const random = (Math.random() * 16) | 0;
-    return (ch === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
+  return uuidV4();
 }

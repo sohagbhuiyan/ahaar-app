@@ -215,6 +215,7 @@ export default function OrderDetailScreen() {
             tracking={tracking.data}
             isLoading={tracking.isLoading}
             isError={tracking.isError}
+            onOpenChat={() => router.push({ pathname: '/orders/[id]/chat', params: { id: String(order.id) } })}
             className="mt-4"
           />
         ) : null}

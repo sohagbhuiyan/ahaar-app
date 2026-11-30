@@ -1,0 +1,53 @@
+{
+  "fallbackName": "Your rider",
+  "subtitle": "Order #{{id}}",
+  "entry": {
+    "message": "Message rider",
+    "view": "View chat",
+    "a11y": "Message {{name}}",
+    "unread_one": "{{count}} unread message",
+    "unread_other": "{{count}} unread messages"
+  },
+  "empty": {
+    "title": "No messages yet",
+    "body": "Message your rider about the hand-over. This chat closes shortly after delivery. Never share card or payment details here."
+  },
+  "composer": {
+    "placeholder": "Write a message",
+    "inputA11y": "Message to your rider",
+    "send": "Send",
+    "sendA11y": "Send message",
+    "counter": "{{count}}/{{max}}",
+    "disabled": "You can't send messages in this chat any more."
+  },
+  "quickReplies": "Quick replies",
+  "status": {
+    "sending": "Sending…",
+    "sent": "Sent",
+    "seen": "Seen",
+    "failed": "Not sent"
+  },
+  "retry": "Retry",
+  "remove": "Remove",
+  "you": "You",
+  "bubbleA11y": "{{sender}}, {{time}}: {{text}}",
+  "banner": {
+    "read_only": "This delivery is finished. You can read this chat until {{time}}.",
+    "read_onlyNoTime": "This delivery is finished. The chat is now read-only.",
+    "closed": "This chat has closed.",
+    "unavailable": "The chat opens once a rider accepts your order.",
+    "not_participant": "This chat is no longer available. Your order may have a new rider.",
+    "error": "Couldn't load the chat. Pull down or try again."
+  },
+  "tryAgain": "Try again",
+  "errors": {
+    "read_only": "This delivery is finished. The chat is now read-only.",
+    "closed": "This chat has closed.",
+    "unavailable": "The chat opens once a rider accepts your order.",
+    "not_participant": "This chat is no longer available.",
+    "rate_limited": "You're sending messages too quickly. Wait a moment, then retry.",
+    "invalid_message": "This message can't be sent.",
+    "network": "No connection. Your message wasn't sent.",
+    "unknown": "Your message wasn't sent. Try again."
+  }
+}

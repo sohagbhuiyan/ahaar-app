@@ -97,6 +97,7 @@ export {
   useAppActive,
   trackingRefetchInterval,
 } from './useTracking';
+export { useOrderChat, type OrderChat, type ChatDraft } from './useOrderChat';
 export {
   useNotifications,
   useUnreadNotificationCount,

@@ -9,6 +9,7 @@
  * Shape: the backend's `docs/delivery-api.md`, "Tracking payload".
  */
 import { apiClient, unwrap } from '../client';
+import { normalizeChatSummary } from './chat';
 import type { ApiEnvelope } from '../types/common';
 import type {
   Tracking,
@@ -120,6 +121,8 @@ export function normalizeTracking(raw: Raw): Tracking {
     cash_due: num(raw.cash_due),
     // A zero or negative interval would be a hot loop, not a poll.
     poll_seconds: poll !== null && poll > 0 ? poll : null,
+    // Older servers send no `chat`: no chat button.
+    chat: normalizeChatSummary(raw.chat),
   };
 }
 

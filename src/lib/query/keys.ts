@@ -137,6 +137,8 @@ export const queryKeys = {
     detail: (id: string | number) => ['orders', 'detail', String(id)] as const,
     /** Live tracking of one instant order. Under `orders`, so sign-out sweeps it. */
     tracking: (id: string | number) => ['orders', 'tracking', String(id)] as const,
+    /** The rider chat of one instant order. Under `orders`, so sign-out sweeps it. */
+    chat: (id: string | number) => ['orders', 'chat', String(id)] as const,
   },
 
   /**

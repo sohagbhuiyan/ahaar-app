@@ -20,12 +20,14 @@ import {
   requestPushPermission,
   setAppBadgeCount,
 } from '@/lib/notifications/push';
+import { getActiveChat } from '@/lib/chat/activeChat';
 import {
   invalidateForPush,
   invalidateInbox,
-  isSilentPush,
   parsePushData,
+  pushAddsInboxRow,
   routeForPush,
+  shouldPresentPush,
 } from '@/lib/notifications/routing';
 import { useAuthHydrated, useAuthStore } from '@/lib/store';
 import { useNeedsOnboarding } from '@/lib/store/useOnboardingStore';
@@ -53,7 +55,9 @@ const SOFT_PROMPT_DELAY_MS = 6_000;
  *    sound as in the background, and refreshes the order/meal it's about plus
  *    the bell's inbox. No in-app toast on top: the banner already says it and
  *    is tappable, so a toast would announce every update twice.
- *  - Tapping a notification (also from a cold start) opens that order or meal.
+ *  - Tapping a notification (also from a cold start) opens that order or meal;
+ *    a rider's chat message opens that order's chat. A chat message for the
+ *    chat already on screen shows no banner, it only refreshes the thread.
  *  - Keeps the app icon's badge equal to the inbox's unread count.
  *
  * Renders nothing in a build without the native module (Expo Go, web).
@@ -75,7 +79,8 @@ function installForegroundHandler() {
   handlerInstalled = true;
   notifications().setNotificationHandler({
     handleNotification: async (notification) => {
-      const show = !isSilentPush(notification.request.content);
+      // A chat message for the conversation already on screen only refreshes it.
+      const show = shouldPresentPush(notification.request.content, getActiveChat());
       return {
         shouldShowBanner: show,
         shouldShowList: show,
@@ -124,7 +129,9 @@ function PushNotificationsInner() {
   const openFor = useCallback(
     (data: PushData) => {
       invalidateForPush(queryClient, data);
-      invalidateInbox(queryClient);
+      if (data.type !== 'chat.message') invalidateInbox(queryClient);
+      // Already in that conversation: the refetch above is all it needs.
+      if (data.type === 'chat.message' && getActiveChat() === data.order_id) return;
       router.push(routeForPush(data));
     },
     [queryClient, router],
@@ -154,8 +161,8 @@ function PushNotificationsInner() {
     // brings the data behind it up to date.
     const received = Notifications.addNotificationReceivedListener((notification) => {
       const content = notification.request.content;
-      if (!isSilentPush(content)) invalidateInbox(queryClient);
       const data = parsePushData(content.data);
+      if (pushAddsInboxRow(content, data)) invalidateInbox(queryClient);
       if (data) invalidateForPush(queryClient, data);
     });
 

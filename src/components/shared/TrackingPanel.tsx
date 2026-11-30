@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { toast } from 'sonner-native';
 
+import { ChatEntryButton } from '@/components/chat/ChatEntryButton';
 import { Badge, Button, Card, Skeleton } from '@/components/ui';
 import type { Tracking, TrackingTimelineStep } from '@/lib/api/types/tracking';
 import { doorHandoff } from '@/lib/dues';
@@ -29,6 +30,8 @@ interface Props {
   isError: boolean;
   /** Shown in the hero while a background refetch is in flight. */
   isFetching?: boolean;
+  /** Opens the rider chat. The entry shows only while the payload has `chat`. */
+  onOpenChat?: () => void;
   className?: string;
 }
 
@@ -41,7 +44,7 @@ interface Props {
  * Tracking is an addition to the order screen, not its subject — when it
  * fails it collapses to one quiet line instead of an error page.
  */
-export function TrackingPanel({ tracking, isLoading, isError, isFetching, className }: Props) {
+export function TrackingPanel({ tracking, isLoading, isError, isFetching, onOpenChat, className }: Props) {
   const { t } = useTranslation();
 
   if (isLoading && !tracking) {
@@ -65,9 +68,13 @@ export function TrackingPanel({ tracking, isLoading, isError, isFetching, classN
 
   return (
     <Animated.View entering={FadeIn.duration(250)} className={cn('gap-4', className)}>
-      <StatusHero tracking={tracking} refreshing={Boolean(isFetching)} />
+      <StatusHero tracking={tracking} refreshing={Boolean(isFetching)} onOpenChat={onOpenChat} />
       {hasMap(tracking) && !tracking.is_final ? <TrackingMap tracking={tracking} /> : null}
-      {tracking.rider ? <RiderCard tracking={tracking} /> : null}
+      {tracking.rider ? (
+        <RiderCard tracking={tracking} onOpenChat={onOpenChat} />
+      ) : tracking.chat && onOpenChat ? (
+        <ChatEntryButton chat={tracking.chat} riderName={null} onPress={onOpenChat} size="md" fullWidth />
+      ) : null}
       {steps.length > 0 ? <Timeline steps={steps} /> : null}
     </Animated.View>
   );
@@ -86,7 +93,15 @@ function useMinuteTick(enabled: boolean): number {
   return now;
 }
 
-export function StatusHero({ tracking, refreshing }: { tracking: Tracking; refreshing: boolean }) {
+export function StatusHero({
+  tracking,
+  refreshing,
+  onOpenChat,
+}: {
+  tracking: Tracking;
+  refreshing: boolean;
+  onOpenChat?: () => void;
+}) {
   const { t } = useTranslation();
   const now = useMinuteTick(Boolean(tracking.route) && !tracking.is_final);
   const label = trackingStatusLabel(tracking.status);
@@ -153,7 +168,7 @@ export function StatusHero({ tracking, refreshing }: { tracking: Tracking; refre
           </View>
         ) : null}
 
-        <DoorHandoffBlock tracking={tracking} />
+        <DoorHandoffBlock tracking={tracking} onOpenChat={onOpenChat} />
 
         {tracking.failed_reason ? (
           <View className="mt-3 rounded-2xl bg-danger-soft px-4 py-3">
@@ -202,7 +217,7 @@ function useCallRider(phone: string | null | undefined) {
  * "I've arrived" (with the call button made the main action — they are
  * waiting outside), and how much cash to have ready for a cash order.
  */
-export function DoorHandoffBlock({ tracking }: { tracking: Tracking }) {
+export function DoorHandoffBlock({ tracking, onOpenChat }: { tracking: Tracking; onOpenChat?: () => void }) {
   const { t } = useTranslation();
   const { atDoor, cashDue } = doorHandoff(tracking);
   const call = useCallRider(tracking.rider?.phone);
@@ -223,6 +238,17 @@ export function DoorHandoffBlock({ tracking }: { tracking: Tracking }) {
               onPress={call}
             />
           ) : null}
+          {tracking.chat && onOpenChat ? (
+            <ChatEntryButton
+              chat={tracking.chat}
+              riderName={tracking.rider?.name}
+              onPress={onOpenChat}
+              size="md"
+              variant="outline"
+              fullWidth
+              className="mt-2"
+            />
+          ) : null}
         </View>
       ) : null}
       {cashDue !== null ? (
@@ -236,7 +262,7 @@ export function DoorHandoffBlock({ tracking }: { tracking: Tracking }) {
 
 // ── Rider ────────────────────────────────────────────────────────────────────
 
-export function RiderCard({ tracking }: { tracking: Tracking }) {
+export function RiderCard({ tracking, onOpenChat }: { tracking: Tracking; onOpenChat?: () => void }) {
   const { t } = useTranslation();
   const rider = tracking.rider;
   const call = useCallRider(rider?.phone);
@@ -273,6 +299,9 @@ export function RiderCard({ tracking }: { tracking: Tracking }) {
             </Text>
           ) : null}
         </View>
+        {tracking.chat && onOpenChat ? (
+          <ChatEntryButton chat={tracking.chat} riderName={rider.name} onPress={onOpenChat} />
+        ) : null}
         {rider.phone ? (
           <Button
             label={t('tracking.rider.call')}

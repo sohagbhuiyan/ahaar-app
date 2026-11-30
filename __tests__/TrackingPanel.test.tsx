@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { TrackingPanel } from '@/components/shared/TrackingPanel';
 import { normalizeTracking } from '@/lib/api/endpoints/tracking';
@@ -201,5 +201,50 @@ describe('TrackingPanel', () => {
 
     await rerender(<TrackingPanel tracking={undefined} isLoading={false} isError />);
     expect(screen.getByText("Live tracking isn't available right now.")).toBeTruthy();
+  });
+
+  describe('rider chat entry', () => {
+    const chat = (unread: number, state = 'open') => ({ state, can_send: state === 'open', unread, closes_at: null, poll_seconds: 4 });
+
+    it('shows "Message rider" next to Call, with the unread badge, when the payload has a chat', async () => {
+      const onOpenChat = jest.fn();
+      await render(
+        <TrackingPanel tracking={live({ chat: chat(3) })} isLoading={false} isError={false} onOpenChat={onOpenChat} />,
+      );
+      expect(screen.getByText('Message rider')).toBeTruthy();
+      expect(screen.getByText('Call')).toBeTruthy();
+      expect(screen.getByTestId('tracking-chat-unread')).toBeTruthy();
+      expect(screen.getByText('3')).toBeTruthy();
+      expect(screen.getByLabelText('Message Tariq, 3 unread messages')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Message rider'));
+      expect(onOpenChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no badge with nothing unread', async () => {
+      await render(
+        <TrackingPanel tracking={live({ chat: chat(0) })} isLoading={false} isError={false} onOpenChat={jest.fn()} />,
+      );
+      expect(screen.getByTestId('tracking-open-chat')).toBeTruthy();
+      expect(screen.queryByTestId('tracking-chat-unread')).toBeNull();
+    });
+
+    it('still opens a read-only chat to view it', async () => {
+      await render(
+        <TrackingPanel
+          tracking={live({ status: 'delivered', is_final: true, is_live: false, rider: { name: 'Tariq', phone: null }, chat: chat(1, 'read_only') })}
+          isLoading={false}
+          isError={false}
+          onOpenChat={jest.fn()}
+        />,
+      );
+      expect(screen.getByText('View chat')).toBeTruthy();
+      expect(screen.queryByText('Message rider')).toBeNull();
+    });
+
+    it('shows no chat entry when the payload has no chat', async () => {
+      await render(<TrackingPanel tracking={live()} isLoading={false} isError={false} onOpenChat={jest.fn()} />);
+      expect(screen.queryByTestId('tracking-open-chat')).toBeNull();
+      expect(screen.queryByTestId('tracking-chat-unread')).toBeNull();
+    });
   });
 });
