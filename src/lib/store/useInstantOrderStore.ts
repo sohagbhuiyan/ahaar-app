@@ -61,9 +61,9 @@ export interface InstantOrderPackageLine {
 interface InstantOrderState {
   lines: InstantOrderLine[];
   packageLines: InstantOrderPackageLine[];
-  /** YYYY-MM-DD. Null until the customer picks a day. */
-  deliveryDate: string | null;
-  slotId: number | null;
+  // No day or meal time: menu-item orders are delivered ASAP. (A basket
+  // persisted by an older build may still carry `deliveryDate`/`slotId`;
+  // nothing reads them.)
   addressId: number | null;
   /**
    * The basket was changed on this device and the account cart has not caught
@@ -82,8 +82,6 @@ interface InstantOrderState {
   setPackageQuantity: (packageId: number, quantity: number) => void;
   removePackage: (packageId: number) => void;
 
-  setDeliveryDate: (date: string | null) => void;
-  setSlot: (slotId: number | null) => void;
   setAddress: (addressId: number | null) => void;
 
   /**
@@ -106,8 +104,6 @@ interface InstantOrderState {
 const EMPTY = {
   lines: [] as InstantOrderLine[],
   packageLines: [] as InstantOrderPackageLine[],
-  deliveryDate: null,
-  slotId: null,
   addressId: null,
   dirty: false,
 };
@@ -219,8 +215,6 @@ export const useInstantOrderStore = create<InstantOrderState>()(
           packageLines: state.packageLines.filter((l) => l.package_id !== packageId),
         })),
 
-      setDeliveryDate: (deliveryDate) => set({ deliveryDate }),
-      setSlot: (slotId) => set({ slotId }),
       setAddress: (addressId) => set({ addressId }),
 
       adoptServerCart: (cart) =>

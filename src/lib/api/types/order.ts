@@ -107,7 +107,8 @@ export interface Order {
   daily_delivery_id: number | null;
   /** YYYY-MM-DD */
   delivery_date: string;
-  slot_id: number;
+  /** Null for a menu-item (ASAP) order: no meal time. */
+  slot_id: number | null;
   address_id: number | null;
   /** Where it goes, frozen when the order was placed. Null on older orders. */
   delivery_address: DeliveryAddress | null;
@@ -174,13 +175,10 @@ export interface CreateGuestOrderPayload {
 }
 
 /**
- * POST /orders/instant — standalone; its own date, slot and address.
- * Takes dishes, bundles, or both; at least one line of either kind.
+ * POST /orders/instant — standalone and ASAP: no date or meal time, just
+ * the address. Takes dishes, bundles, or both; at least one line of either kind.
  */
 export interface CreateInstantOrderPayload {
-  /** YYYY-MM-DD */
-  delivery_date: string;
-  slot_id: number;
   address_id?: number | null;
   items?: OrderLineInput[];
   packages?: PackageLineInput[];

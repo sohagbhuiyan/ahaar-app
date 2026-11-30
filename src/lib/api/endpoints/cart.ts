@@ -49,9 +49,8 @@ export interface CartLinesBody {
   packages: { package_id: number; quantity: number }[];
 }
 
+/** Delivered ASAP: no day or meal time (the server ignores any it's sent). */
 export interface CheckoutCartPayload {
-  delivery_date: string;
-  slot_id: number;
   address_id: number | null;
   phone?: string;
   notes?: string;

@@ -143,7 +143,7 @@ export default function OrdersScreen() {
             renderItem={({ item }) => (
               <OrderCard
                 order={item}
-                slotName={slotById?.get(item.slot_id)?.name}
+                slotName={item.slot_id != null ? slotById?.get(item.slot_id)?.name : undefined}
                 onPress={openOrder}
                 action={
                   isPayable(item.payment) ? (

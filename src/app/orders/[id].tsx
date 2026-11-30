@@ -135,7 +135,8 @@ export default function OrderDetailScreen() {
     );
   }
 
-  const slot = slotById?.get(order.slot_id);
+  // ASAP menu-item orders have no meal slot.
+  const slot = order.slot_id != null ? slotById?.get(order.slot_id) : undefined;
   const payable = isPayable(order.payment);
 
   // Server-decided: false once the rider has the food, or the order is

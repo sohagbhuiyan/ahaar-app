@@ -113,3 +113,4 @@ export {
   useLogout,
 } from './useAuth';
 export { useCartPricing, useCheckoutCart, useCartSync, useCartSyncOnSignIn, syncCart, CART_KEY, CART_PRICING_KEY } from './useCart';
+export { useOrderingStatus, ORDERING_STATUS_KEY } from './useOrdering';

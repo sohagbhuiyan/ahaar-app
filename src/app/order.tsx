@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,12 +9,10 @@ import {
   AddressFormSheet,
   AddressPicker,
   CashOnDeliveryCheckbox,
-  DayStrip,
   FoodImage,
   formatAddress,
   OfflineBanner,
   ScreenHeader,
-  SlotPicker,
 } from '@/components/shared';
 import {
   Badge,
@@ -44,25 +42,25 @@ import {
   useAddresses,
   useCartPricing,
   useCheckoutCart,
-  useDeliverySlots,
   useIsSignedIn,
+  useOrderingStatus,
+  ORDERING_STATUS_KEY,
   useProfile,
 } from '@/lib/query/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { slotAvailabilityFor, firstBookableSlotId } from '@/lib/slots';
+import { orderingClosedStatus, type OrderingStatus } from '@/lib/api/endpoints/ordering';
 import { useAuthPromptStore, useInstantOrderStore } from '@/lib/store';
-import { formatLongDate, formatMoney, todayISO } from '@/lib/utils';
+import { formatMoney } from '@/lib/utils';
 
 const newAttemptKey = () => `cart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
-/** How far ahead the day strip offers. Beyond this, cutoffs are meaningless. */
-const LOOKAHEAD_DAYS = 14;
 
 /**
  * Instant-order checkout — the walk-in path.
  *
- * `POST /orders/instant` needs no subscription: anyone with an account can
- * order any menu item for any date whose slot cutoff hasn't passed. That is
+ * No subscription needed, and no day or meal time to pick: menu-item orders
+ * are ASAP. Once placed (and paid, or cash) the order goes straight to the
+ * kitchen and to nearby riders, and the order screen tracks the rider live.
+ * They're only taken while the kitchen is open (`GET /ordering/status`). That is
  * exactly why the login prompt lives on the submit button and nowhere earlier —
  * a visitor can browse, fill a basket and configure the whole delivery before
  * being asked who they are, and `useRequireAuth` replays the submit once they
@@ -84,10 +82,6 @@ export default function InstantOrderScreen() {
   const setQuantity = useInstantOrderStore((s) => s.setQuantity);
   const packageLines = useInstantOrderStore((s) => s.packageLines);
   const setPackageQuantity = useInstantOrderStore((s) => s.setPackageQuantity);
-  const deliveryDate = useInstantOrderStore((s) => s.deliveryDate);
-  const setDeliveryDate = useInstantOrderStore((s) => s.setDeliveryDate);
-  const slotId = useInstantOrderStore((s) => s.slotId);
-  const setSlot = useInstantOrderStore((s) => s.setSlot);
   const addressId = useInstantOrderStore((s) => s.addressId);
   const setAddress = useInstantOrderStore((s) => s.setAddress);
   // After checkout: the server has already emptied the cart.
@@ -95,7 +89,8 @@ export default function InstantOrderScreen() {
   // The customer's "Empty basket": the account cart has to follow.
   const emptyBasket = useInstantOrderStore((s) => s.emptyBasket);
 
-  const { data: slots } = useDeliverySlots();
+  const { data: ordering } = useOrderingStatus();
+  const closedNow = !!ordering && !ordering.open;
   // Only readable with a session. Signed out the picker simply shows its empty
   // state, and the order falls back to the account's default address on submit.
   const { data: addresses } = useAddresses();
@@ -132,61 +127,6 @@ export default function InstantOrderScreen() {
 
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-
-  // `after_or_equal:today` on `CreateInstantOrderRequest` — today counts, as
-  // long as some slot for it is still open.
-  const earliest = todayISO();
-
-  /**
-   * Re-evaluated on every render rather than memoised on a timer: cutoffs lapse
-   * while the screen is open, and the cost is a handful of date comparisons.
-   */
-  const slotOptions = useMemo(
-    () => (deliveryDate ? slotAvailabilityFor(slots ?? [], deliveryDate) : []),
-    [slots, deliveryDate],
-  );
-  const hasBookableSlot = slotOptions.some((o) => o.isBookable);
-
-  /**
-   * A day with no still-open slot can't be ordered for — grey it out.
-   *
-   * `useCallback`, not a `useMemo` returning a closure — the React Compiler
-   * cannot preserve memoisation across the latter and bails out of optimising
-   * the whole component.
-   */
-  const isDayDisabled = useCallback(
-    (date: string) => {
-      const list = slots ?? [];
-      if (list.length === 0) return false;
-      return !slotAvailabilityFor(list, date).some((o) => o.isBookable);
-    },
-    [slots],
-  );
-
-  // Default the day to the first one that has anything open.
-  useEffect(() => {
-    if (deliveryDate || !slots || slots.length === 0) return;
-
-    const probe = new Date(`${earliest}T00:00:00`);
-    for (let i = 0; i < LOOKAHEAD_DAYS; i++) {
-      const date = `${probe.getFullYear()}-${String(probe.getMonth() + 1).padStart(2, '0')}-${String(probe.getDate()).padStart(2, '0')}`;
-      if (slotAvailabilityFor(slots, date).some((o) => o.isBookable)) {
-        setDeliveryDate(date);
-        return;
-      }
-      probe.setDate(probe.getDate() + 1);
-    }
-    setDeliveryDate(earliest);
-  }, [slots, deliveryDate, earliest, setDeliveryDate]);
-
-  // Keep the slot honest: a stored choice can lapse past its cutoff while the
-  // screen sits open, or stop existing when the date changes.
-  useEffect(() => {
-    if (slotOptions.length === 0) return;
-    const current = slotOptions.find((o) => o.slot.id === slotId);
-    if (current?.isBookable) return;
-    setSlot(firstBookableSlotId(slotOptions));
-  }, [slotOptions, slotId, setSlot]);
 
   const effectiveAddressId =
     addressId ??
@@ -237,7 +177,7 @@ export default function InstantOrderScreen() {
     router.replace({ pathname: '/orders/[id]', params: { id: String(order.id) } });
 
   const submit = () => {
-    if (!deliveryDate || slotId === null || isEmpty) return;
+    if (isEmpty) return;
     setSubmitError(null);
     setRefusal(null);
 
@@ -256,8 +196,7 @@ export default function InstantOrderScreen() {
         // sent is the total the customer saw, so a price change is caught (409)
         // instead of charged.
         payload: {
-          delivery_date: deliveryDate,
-          slot_id: slotId,
+          // No day or meal time: delivered ASAP.
           address_id: effectiveAddressId,
           expected_total: total,
           ...(needsPhone && e164 ? { phone: e164 } : {}),
@@ -293,6 +232,15 @@ export default function InstantOrderScreen() {
           const sameAttempt =
             !isApiError(error) || !error.status || error.reason === 'in_progress';
           if (!sameAttempt) attemptKey.current = newAttemptKey();
+          // 409 ordering_closed: the kitchen closed or paused meanwhile. The
+          // basket stays; the notice now says when to come back.
+          const closed = orderingClosedStatus(error);
+          if (closed !== null) {
+            if (closed) queryClient.setQueryData(ORDERING_STATUS_KEY, closed);
+            else void queryClient.invalidateQueries({ queryKey: ORDERING_STATUS_KEY });
+            toast.error(isApiError(error) ? error.message : t('ordering.order.failed'));
+            return;
+          }
           // 403 dues_outstanding (on hold) / 422 cash_restricted (cash paused).
           const dues = duesRefusal(error);
           if (dues) {
@@ -328,9 +276,7 @@ export default function InstantOrderScreen() {
 
   const canSubmit =
     !isEmpty &&
-    deliveryDate !== null &&
-    slotId !== null &&
-    hasBookableSlot &&
+    !closedNow &&
     // Buy only what the server has priced, and never with dead lines in it.
     !!priced &&
     !pricing.isFetching &&
@@ -480,40 +426,14 @@ export default function InstantOrderScreen() {
           </View>
         ) : null}
 
-        {/* Day */}
-        <View className="mt-6">
-          <StepLabel n={1} label={t('ordering.order.deliveryDay')} className="px-5" />
-          <DayStrip
-            value={deliveryDate}
-            onChange={setDeliveryDate}
-            from={earliest}
-            days={LOOKAHEAD_DAYS}
-            isDisabled={isDayDisabled}
-          />
-        </View>
-
-        {/* Slot */}
+        {/* When: ASAP, or closed */}
         <View className="mt-6 px-5">
-          <StepLabel n={2} label={t('ordering.mealTime')} />
-
-          {slotOptions.length === 0 ? (
-            <Text className="text-sm text-text-secondary">
-              {t('ordering.order.loadingSlots')}
-            </Text>
-          ) : !hasBookableSlot ? (
-            <View className="rounded-2xl bg-warning-soft px-4 py-3">
-              <Text className="text-xs text-warning">
-                {t('ordering.order.allClosed', { date: formatLongDate(deliveryDate ?? '') })}
-              </Text>
-            </View>
-          ) : (
-            <SlotPicker options={slotOptions} value={slotId} onChange={setSlot} />
-          )}
+          <OrderingNotice status={ordering} />
         </View>
 
         {/* Address */}
         <View className="mt-6 px-5">
-          <StepLabel n={3} label={t('ordering.deliveryAddress')} />
+          <StepLabel n={1} label={t('ordering.deliveryAddress')} />
           <AddressPicker
             addresses={addresses ?? []}
             value={effectiveAddressId}
@@ -526,7 +446,7 @@ export default function InstantOrderScreen() {
 
         {needsPhone ? (
           <View className="mt-6 px-5">
-            <StepLabel n={4} label={t('ordering.cart.phone')} />
+            <StepLabel n={2} label={t('ordering.cart.phone')} />
             <PhoneInput
               testID="order-phone"
               value={phone}
@@ -540,7 +460,7 @@ export default function InstantOrderScreen() {
 
         {/* Payment method */}
         <View className="mt-6 px-5">
-          <StepLabel n={needsPhone ? 5 : 4} label={t('ordering.order.howToPay')} />
+          <StepLabel n={needsPhone ? 3 : 2} label={t('ordering.order.howToPay')} />
           <CashOnDeliveryCheckbox
             checked={useCash}
             onChange={setPayWithCash}
@@ -584,17 +504,8 @@ export default function InstantOrderScreen() {
 
               <View className="gap-1">
                 <SummaryRow
-                  label={t('ordering.order.arriving')}
-                  value={
-                    deliveryDate ? formatLongDate(deliveryDate) : t('ordering.order.pickDay')
-                  }
-                />
-                <SummaryRow
-                  label={t('ordering.mealTime')}
-                  value={
-                    slotOptions.find((o) => o.slot.id === slotId)?.slot.name ??
-                    t('ordering.order.pickSlot')
-                  }
+                  label={t('ordering.order.asap.delivery')}
+                  value={t('ordering.order.asap.asap')}
                 />
                 <SummaryRow
                   label={t('ordering.order.deliveringTo')}
@@ -698,6 +609,58 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
       >
         {value}
       </Text>
+    </View>
+  );
+}
+
+/** "HH:MM" business time → the phone's locale clock. */
+function clockLabel(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  try {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
+      new Date(2000, 0, 1, h, m),
+    );
+  } catch {
+    return hhmm;
+  }
+}
+
+/**
+ * Replaces the old day + meal-time pickers: menu-item orders are ASAP. Says
+ * so while the kitchen is open, and when it opens again while it isn't.
+ */
+function OrderingNotice({ status }: { status: OrderingStatus | undefined }) {
+  const { t } = useTranslation();
+  const hours =
+    status && !status.all_day
+      ? t('ordering.order.asap.hours', {
+          open: clockLabel(status.open_time),
+          close: clockLabel(status.close_time),
+        })
+      : null;
+
+  if (!status || status.open) {
+    return (
+      <View testID="order-asap-notice" className="rounded-2xl bg-brand-50 px-4 py-3">
+        <Text className="text-sm font-bold text-text-primary">⚡ {t('ordering.order.asap.asapTitle')}</Text>
+        <Text className="mt-1 text-xs text-text-secondary">{t('ordering.order.asap.asapBody')}</Text>
+        {hours ? <Text className="mt-1 text-xs text-text-muted">{hours}</Text> : null}
+      </View>
+    );
+  }
+
+  const paused = status.reason === 'paused';
+  return (
+    <View testID="order-closed-notice" accessibilityRole="alert" className="rounded-2xl bg-warning-soft px-4 py-3">
+      <Text className="text-sm font-bold text-warning">
+        {paused ? t('ordering.order.asap.pausedTitle') : t('ordering.order.asap.closedTitle')}
+      </Text>
+      <Text className="mt-1 text-xs text-warning">
+        {paused
+          ? t('ordering.order.asap.pausedBody')
+          : t('ordering.order.asap.closedBody', { time: clockLabel(status.open_time) })}
+      </Text>
+      {!paused && hours ? <Text className="mt-1 text-xs text-warning">{hours}</Text> : null}
     </View>
   );
 }

@@ -194,7 +194,18 @@
     "emptyBasket": "Empty basket",
     "signInToPlace": "Sign in to place this order",
     "place": "Place order · {{amount}}",
-    "placeCash": "Place order · pay {{amount}} on delivery"
+    "placeCash": "Place order · pay {{amount}} on delivery",
+    "asap": {
+      "asapTitle": "Delivered as soon as possible",
+      "asapBody": "No day or meal time to pick: your order goes to the kitchen and a nearby rider right away, and you can follow the rider live.",
+      "hours": "Open daily {{open}} – {{close}}",
+      "closedTitle": "We're closed right now",
+      "closedBody": "You can order again from {{time}}. Your basket is saved.",
+      "pausedTitle": "We're not taking orders right now",
+      "pausedBody": "The kitchen is busy. Please try again a little later. Your basket is saved.",
+      "delivery": "Delivery",
+      "asap": "As soon as possible"
+    }
   },
   "cart": {
     "subtotal": "Subtotal",
