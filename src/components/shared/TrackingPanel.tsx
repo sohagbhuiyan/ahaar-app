@@ -6,6 +6,7 @@ import { toast } from 'sonner-native';
 
 import { Badge, Button, Card, Skeleton } from '@/components/ui';
 import type { Tracking, TrackingTimelineStep } from '@/lib/api/types/tracking';
+import { doorHandoff } from '@/lib/dues';
 import { formatDate, formatTime } from '@/lib/i18n/format';
 import { phoneTelUrl } from '@/lib/phone';
 import {
@@ -18,7 +19,7 @@ import {
   trackingStatusLabel,
   trackingStatusTone,
 } from '@/lib/tracking/status';
-import { cn } from '@/lib/utils';
+import { cn, formatMoney } from '@/lib/utils';
 
 import { TrackingMap } from './TrackingMap';
 
@@ -152,6 +153,8 @@ export function StatusHero({ tracking, refreshing }: { tracking: Tracking; refre
           </View>
         ) : null}
 
+        <DoorHandoffBlock tracking={tracking} />
+
         {tracking.failed_reason ? (
           <View className="mt-3 rounded-2xl bg-danger-soft px-4 py-3">
             <Text className="text-xs text-danger">
@@ -178,11 +181,66 @@ function LivePill() {
   );
 }
 
+// ── At the door ──────────────────────────────────────────────────────────────
+
+/** Dial the rider; E.164 when parseable, so a legacy local number still dials the right country. */
+function useCallRider(phone: string | null | undefined) {
+  const { t } = useTranslation();
+  return async () => {
+    const url = phoneTelUrl(phone);
+    if (!url) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      toast.error(t('tracking.rider.callFailed'));
+    }
+  };
+}
+
+/**
+ * The moment at the door: "Your rider is at your door" once they press
+ * "I've arrived" (with the call button made the main action — they are
+ * waiting outside), and how much cash to have ready for a cash order.
+ */
+export function DoorHandoffBlock({ tracking }: { tracking: Tracking }) {
+  const { t } = useTranslation();
+  const { atDoor, cashDue } = doorHandoff(tracking);
+  const call = useCallRider(tracking.rider?.phone);
+  if (!atDoor && cashDue === null) return null;
+  return (
+    <View className="mt-3 gap-2" testID="door-handoff">
+      {atDoor ? (
+        <View className="rounded-2xl bg-success-soft px-4 py-3" testID="tracking-at-door" accessibilityRole="alert">
+          <Text className="text-base font-bold text-success">{t('dues.atDoor')}</Text>
+          <Text className="mt-0.5 text-xs text-success">{t('dues.atDoorHint')}</Text>
+          {tracking.rider?.phone ? (
+            <Button
+              testID="tracking-call-rider"
+              label={t('dues.callRider')}
+              accessibilityLabel={t('tracking.rider.callA11y', { name: tracking.rider.name ?? t('tracking.rider.fallbackName') })}
+              size="lg"
+              className="mt-3"
+              onPress={call}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {cashDue !== null ? (
+        <View className="rounded-2xl bg-warning-soft px-4 py-3" testID="tracking-cash-due">
+          <Text className="text-sm font-bold text-warning">{t('dues.cashReady', { amount: formatMoney(cashDue) })}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 // ── Rider ────────────────────────────────────────────────────────────────────
 
 export function RiderCard({ tracking }: { tracking: Tracking }) {
   const { t } = useTranslation();
   const rider = tracking.rider;
+  const call = useCallRider(rider?.phone);
+  // At the door the hero carries the big call button; this one stays as the quiet twin.
   if (!rider) return null;
 
   const isCar = rider.vehicle_type === 'car';
@@ -193,17 +251,6 @@ export function RiderCard({ tracking }: { tracking: Tracking }) {
   ]
     .filter(Boolean)
     .join(' · ');
-
-  const call = async () => {
-    // E.164 when parseable, so a legacy local number still dials the right country.
-    const url = phoneTelUrl(rider.phone);
-    if (!url) return;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      toast.error(t('tracking.rider.callFailed'));
-    }
-  };
 
   return (
     <Card>

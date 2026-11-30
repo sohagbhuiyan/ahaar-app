@@ -27,6 +27,9 @@ import {
   Stepper,
 } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
+import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
+import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
+import { queryKeys } from '@/lib/query/keys';
 import type { Order } from '@/lib/api/types/order';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { normalizePhone } from '@/lib/phone';
@@ -113,6 +116,15 @@ export default function InstantOrderScreen() {
       ),
     [priced],
   );
+  // Name what went off sale (an admin unpublished it since it was added),
+  // so the customer knows exactly what to remove.
+  const goneNames = (priced?.items ?? []).filter((l) => !l.is_available).map((l) => l.name).filter(Boolean);
+  const unavailableMessage =
+    goneNames.length === 1
+      ? t('ordering.cart.goneOne', { name: goneNames[0] })
+      : goneNames.length > 1
+        ? t('ordering.cart.goneMany', { names: goneNames.join(', ') })
+        : t('ordering.cart.removeUnavailable');
   // A rider has to be able to call someone: ask only when the account has no phone.
   const needsPhone = signedIn && !!profile && !profile.phone;
   const [phone, setPhone] = useState('');
@@ -202,7 +214,13 @@ export default function InstantOrderScreen() {
    * carry a now-invalid choice to submit. The server's flag is the rule; the
    * local constant only covers the moment before the first server price.
    */
-  const cashAllowed = priced ? !priced.exceeds_cash_limit : isCashAllowedForAmount(total);
+  // An open due from a returned cash order pauses cash altogether (paying online still works).
+  const cashRestricted = !!priced?.cash_restricted || !!profile?.account_standing?.cash_blocked;
+  const cashAllowed =
+    !cashRestricted && (priced ? !priced.exceeds_cash_limit : isCashAllowedForAmount(total));
+  // A confirmed due puts the account on hold: the API refuses every purchase, so say so up front.
+  const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
+  const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
   const useCash = payWithCash && cashAllowed;
 
   /**
@@ -221,6 +239,7 @@ export default function InstantOrderScreen() {
   const submit = () => {
     if (!deliveryDate || slotId === null || isEmpty) return;
     setSubmitError(null);
+    setRefusal(null);
 
     // Same rule as the API's `App\Support\Phone`; sent as E.164.
     const e164 = normalizePhone(phone);
@@ -274,6 +293,16 @@ export default function InstantOrderScreen() {
           const sameAttempt =
             !isApiError(error) || !error.status || error.reason === 'in_progress';
           if (!sameAttempt) attemptKey.current = newAttemptKey();
+          // 403 dues_outstanding (on hold) / 422 cash_restricted (cash paused).
+          const dues = duesRefusal(error);
+          if (dues) {
+            setRefusal(dues);
+            if (dues.kind === 'cash_restricted') setPayWithCash(false);
+            void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
+            toast.error(dues.message ?? t('ordering.order.failed'));
+            return;
+          }
           if (
             isApiError(error) &&
             (error.reason === 'price_changed' || error.reason === 'unavailable_items')
@@ -306,6 +335,8 @@ export default function InstantOrderScreen() {
     !!priced &&
     !pricing.isFetching &&
     !priced.has_unavailable &&
+    !holdNotice &&
+    refusal?.kind !== 'dues_outstanding' &&
     !createOrder.isPending;
 
   if (isEmpty) {
@@ -340,6 +371,11 @@ export default function InstantOrderScreen() {
       >
         {submitError ? (
           <InlineError error={submitError} className="mx-5 mb-4" />
+        ) : null}
+        {refusal ? (
+          <DuesRefusalCard refusal={refusal} className="mx-5 mb-4" />
+        ) : holdNotice ? (
+          <AccountNoticeCard notice={holdNotice} className="mx-5 mb-4" />
         ) : null}
 
         {/* Items */}
@@ -509,6 +545,7 @@ export default function InstantOrderScreen() {
             checked={useCash}
             onChange={setPayWithCash}
             total={total}
+            restricted={cashRestricted}
           />
         </View>
 
@@ -534,7 +571,7 @@ export default function InstantOrderScreen() {
               ) : null}
               {priced?.has_unavailable ? (
                 <View className="mb-3 rounded-2xl bg-warning-soft px-4 py-3">
-                  <Text className="text-xs text-warning">{t('ordering.cart.removeUnavailable')}</Text>
+                  <Text testID="order-unavailable-notice" className="text-xs text-warning">{unavailableMessage}</Text>
                 </View>
               ) : null}
               <View className="flex-row items-center justify-between">

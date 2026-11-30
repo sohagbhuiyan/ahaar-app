@@ -116,6 +116,8 @@ export function normalizeTracking(raw: Raw): Tracking {
     route: route(raw.route),
     stops_before: num(raw.stops_before),
     failed_reason: str(raw.failed_reason),
+    arrived_at: str(raw.arrived_at),
+    cash_due: num(raw.cash_due),
     // A zero or negative interval would be a hot loop, not a poll.
     poll_seconds: poll !== null && poll > 0 ? poll : null,
   };

@@ -440,6 +440,8 @@ export function normalizeOrder(raw: Raw): Order {
     guests_count: (raw.guests_count as number | null) ?? null,
     confirmed_at: (raw.confirmed_at as string | null) ?? null,
     picked_up_at: (raw.picked_up_at as string | null) ?? null,
+    arrived_at: (raw.arrived_at as string | null) ?? null,
+    cash_due: raw.cash_due != null ? toNumber(raw.cash_due) : null,
     delivered_at: (raw.delivered_at as string | null) ?? null,
     cancelled_at: (raw.cancelled_at as string | null) ?? null,
     cancellation_reason: (raw.cancellation_reason as string | null) ?? null,
@@ -792,10 +794,16 @@ function nullableText(value: unknown): string | null {
 }
 
 export function normalizeHomeBanner(raw: Raw): HomeBanner {
+  // A video without a playable URL is just its poster.
+  const videoUrl = raw.media_type === 'video' ? nullableText(raw.video_url) : null;
+
   return {
     id: raw.id as number,
+    media_type: videoUrl ? 'video' : 'image',
     image_path: (raw.image_path as string) ?? '',
     image_url: nullableText(raw.image_url),
+    video_url: videoUrl,
+    duration_seconds: videoUrl ? toSeconds(raw.duration_seconds) : null,
     alt_text: nullableText(raw.alt_text),
     title: nullableText(raw.title),
     subtitle: nullableText(raw.subtitle),

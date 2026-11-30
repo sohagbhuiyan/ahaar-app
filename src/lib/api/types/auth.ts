@@ -7,6 +7,7 @@
  * `POST /auth/register` returns no token, only an email-verification
  * challenge (see `EmailVerificationChallenge`).
  */
+import type { AccountStanding } from './dues';
 import type { Address } from './catalog';
 
 export type UserRole = 'customer' | 'admin' | 'finance' | 'kitchen' | 'ops';
@@ -49,6 +50,8 @@ export interface User {
   profile_complete?: boolean;
   /** What is still missing, in the API's terms. */
   profile_missing?: ('name' | 'phone' | 'address')[];
+  /** Open dues from a returned cash order — see `lib/dues.ts`. Absent from older APIs. */
+  account_standing?: AccountStanding | null;
   /** Only present when the endpoint eager-loads roles (login/register do). */
   roles?: UserRole[];
 }

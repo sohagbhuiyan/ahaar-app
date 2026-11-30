@@ -62,11 +62,24 @@ export type AppSectionType = (typeof APP_SECTION_TYPES)[number];
 /** The section types that render a banner carousel rather than their own copy. */
 export type PromoSectionType = 'promo_top' | 'promo_app' | 'promo_mid';
 
+/** `video` banners only ever come from the `app_home` placement (the slider). */
+export type BannerMediaType = 'image' | 'video';
+
 export interface HomeBanner {
   id: number;
+  /** `image` for every banner from an API older than video banners. */
+  media_type: BannerMediaType;
   /** Storage path; prefer `image_url`, which the API resolves for you. */
   image_path: string;
+  /**
+   * Always a picture: for a video banner it is the poster, which is what shows
+   * whenever the clip is not playing — off-screen, offline, or failed.
+   */
   image_url: string | null;
+  /** Absolute URL of the clip (MP4, ≤ 15 s); null for a picture banner. */
+  video_url: string | null;
+  /** Length measured at upload; null when unknown or for pictures. */
+  duration_seconds: number | null;
   alt_text: string | null;
   title: string | null;
   subtitle: string | null;

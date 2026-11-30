@@ -6,6 +6,7 @@
  */
 import { apiClient, unwrap } from '../client';
 import { normalizeAddress } from '../normalize';
+import { normalizeAccountStanding } from '../../dues';
 import type {
   AuthResult,
   EmailVerificationChallenge,
@@ -41,6 +42,7 @@ export function normalizeUser(raw: Raw): User {
     default_slot_id: (raw.default_slot_id as number | null) ?? null,
     status: raw.status as User['status'],
     roles: raw.roles as User['roles'],
+    ...(raw.account_standing !== undefined ? { account_standing: normalizeAccountStanding(raw.account_standing) } : {}),
   };
 }
 

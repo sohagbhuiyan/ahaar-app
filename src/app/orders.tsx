@@ -6,6 +6,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OfflineBanner, OrderCard, ScreenHeader } from '@/components/shared';
+import { AccountStandingNotice } from '@/components/shared/DuesNotice';
 import { Button, EmptyState, ErrorState, LoadMore, SkeletonCard } from '@/components/ui';
 import type { Order, OrderStatus } from '@/lib/api/types/order';
 import { isPayable, openCheckout } from '@/lib/payments';
@@ -74,6 +75,8 @@ export default function OrdersScreen() {
     <SafeAreaView className="flex-1 bg-surface" edges={['top', 'left', 'right']}>
       <ScreenHeader title={t('ordering.orders.title')} />
       <OfflineBanner />
+      {/* Open dues from a returned cash order: on hold, or cash on delivery paused. */}
+      <AccountStandingNotice className="mx-5 mt-3" />
 
       <ScrollView
         horizontal

@@ -1,0 +1,14 @@
+{
+  "hold": "Order #{{order}} was returned — {{amount}} due. Contact support to settle it before ordering again.",
+  "holdNoOrder": "A returned cash order left {{amount}} due on your account. Contact support to settle it before ordering again.",
+  "cashPaused": "Cash on delivery is paused while we review order #{{order}}. You can still pay online.",
+  "cashPausedNoOrder": "Cash on delivery is paused while we review a returned order. You can still pay online.",
+  "contactSupport": "Contact support",
+  "cashRestricted": "Cash on delivery is paused on your account while we review a returned order. Please pay online.",
+  "refusedHold": "Your account has {{amount}} due from a returned cash order. Contact support to settle it, then you can order again.",
+  "refusedCash": "Cash on delivery is paused on your account. Untick it to pay online.",
+  "atDoor": "Your rider is at your door",
+  "atDoorHint": "Please come out to collect your order.",
+  "cashReady": "Have {{amount}} cash ready",
+  "callRider": "Call rider"
+}

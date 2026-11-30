@@ -1,5 +1,6 @@
 import { normalizeHomeContent } from '@/lib/api/normalize';
 import { cmsHeading, resolveCmsImage, resolveCmsLink } from '@/lib/cms';
+import { homeBlockKeys } from '@/lib/homeOrder';
 import { FALLBACK_HOME_LAYOUT, selectHomeLayout } from '@/lib/query/hooks/useHome';
 
 const types = (layout: { sections: { type: string }[] }) => layout.sections.map((s) => s.type);
@@ -41,13 +42,14 @@ describe('selectHomeLayout', () => {
       }),
     );
 
+    // The shipped order: slider, plans, dishes, then the rest.
     expect(types(layout)).toEqual([
-      'hero',
       'promo_app',
-      'category_showcase',
-      'featured_menu',
-      'media_videos',
       'plans',
+      'featured_menu',
+      'hero',
+      'category_showcase',
+      'media_videos',
       'how_it_works',
       'why_us',
       'testimonials',
@@ -114,5 +116,66 @@ describe('cmsHeading', () => {
         { title: 'Popular dishes', subtitle: 'Fresh today' },
       ),
     ).toEqual({ eyebrow: 'On the menu', title: "This week's favourites", subtitle: '' });
+  });
+});
+
+describe('home order', () => {
+  const section = (type: string, sort_order: number) => ({ type, sort_order, content: null, banners: [] });
+  // What a fresh seed of the 2026-11-30 backend serves the app.
+  const seeded = normalizeHomeContent({
+    layout_version: 2,
+    sections: [
+      'promo_app',
+      'plans',
+      'featured_menu',
+      'hero',
+      'promo_top',
+      'category_showcase',
+      'media_videos',
+      'promo_mid',
+      'how_it_works',
+      'why_us',
+      'testimonials',
+      'faq',
+      'cta',
+    ].map(section),
+  });
+
+  it('runs slider, plans, dishes, meal boxes, then the rest', () => {
+    const keys = homeBlockKeys(selectHomeLayout(seeded).sections);
+    expect(keys.slice(0, 5)).toEqual(['promo_app', 'plans', 'featured_menu', 'meal_boxes', 'hero']);
+    expect(keys.indexOf('coverage')).toBe(keys.indexOf('how_it_works') + 1 + 2);
+  });
+
+  it('always puts the dishes before the meal boxes', () => {
+    const keys = homeBlockKeys(selectHomeLayout(seeded).sections);
+    expect(keys.indexOf('featured_menu')).toBeLessThan(keys.indexOf('meal_boxes'));
+  });
+
+  it('still places the meal boxes when the dishes are switched off', () => {
+    const noDishes = { ...seeded, sections: seeded.sections.filter((s) => s.type !== 'featured_menu') };
+    const keys = homeBlockKeys(selectHomeLayout(noDishes).sections);
+    expect(keys.indexOf('meal_boxes')).toBe(keys.indexOf('category_showcase') + 1);
+
+    const bare = homeBlockKeys([]);
+    expect(bare).toEqual(['meal_boxes']);
+  });
+
+  it("follows an admin's own app order", () => {
+    const custom = normalizeHomeContent({
+      layout_version: 2,
+      sections: ['faq', 'featured_menu', 'promo_app'].map(section),
+    });
+    expect(homeBlockKeys(selectHomeLayout(custom).sections)).toEqual([
+      'faq',
+      'coverage',
+      'featured_menu',
+      'meal_boxes',
+      'promo_app',
+    ]);
+  });
+
+  it('leads the offline fallback with plans and dishes too', () => {
+    expect(types(FALLBACK_HOME_LAYOUT).slice(0, 3)).toEqual(['plans', 'featured_menu', 'hero']);
   });
 });

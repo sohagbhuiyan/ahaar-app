@@ -133,6 +133,10 @@ export interface Order {
   guests_count: number | null;
   confirmed_at: string | null;
   picked_up_at: string | null;
+  /** The rider pressed "I've arrived" at the door. */
+  arrived_at?: string | null;
+  /** Cash to have ready at the door; null when paid online or already collected. */
+  cash_due?: number | null;
   delivered_at: string | null;
   cancelled_at: string | null;
   cancellation_reason: string | null;

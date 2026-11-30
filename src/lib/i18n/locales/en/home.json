@@ -198,5 +198,24 @@
       "onTime": "On-Time Delivery",
       "health": "Your Health, Our Priority"
     }
+  },
+  "subscriptionCard": {
+    "open": "Open your subscription: {{plan}}",
+    "dayOf": "Day {{day}} of {{total}}",
+    "meals": "{{delivered}} of {{total}} meals delivered",
+    "next": "Next: {{meal}} · {{date}}",
+    "nextToday": "Next: {{meal}} today",
+    "noUpcoming": "No upcoming deliveries",
+    "todaysMeals_one": "Today's meal ({{count}})",
+    "todaysMeals_other": "Today's meals ({{count}})",
+    "seeToday": "See today",
+    "hint": {
+      "paused": "Your plan is paused. Resume it any time from your subscription.",
+      "renewToday": "Your plan ends today. Renew to keep your meals coming.",
+      "renewSoon_one": "{{count}} day left. Renew to keep your meals coming.",
+      "renewSoon_other": "{{count}} days left. Renew to keep your meals coming.",
+      "changeTomorrow": "You can still change tomorrow's meal until {{time}}.",
+      "swapAvailable": "You can swap an upcoming meal for another."
+    }
   }
 }

@@ -37,6 +37,7 @@ export type TrackingStatus =
   | 'ready_for_pickup'
   | 'picked_up'
   | 'on_the_way'
+  | 'arrived'
   | 'delivered'
   | 'failed'
   | 'cancelled'
@@ -140,6 +141,10 @@ export interface Tracking {
   /** Car routes: stops still ahead of this one. */
   stops_before: number | null;
   failed_reason: string | null;
+  /** Orders: the rider pressed "I've arrived" at the door. */
+  arrived_at?: string | null;
+  /** Orders: cash to have ready at the door; null when paid online or collected. */
+  cash_due?: number | null;
   /** Poll at this interval while set; stop when null. */
   poll_seconds: number | null;
 }

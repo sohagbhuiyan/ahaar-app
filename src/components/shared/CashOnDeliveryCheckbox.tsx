@@ -18,6 +18,12 @@ interface Props {
    */
   total?: number;
   disabled?: boolean;
+  /**
+   * Cash on delivery is paused for this customer: an open due from a returned
+   * cash order (`cart.cash_restricted` / `account_standing.cash_blocked`). The
+   * box stays, disabled, and says why — paying online still works.
+   */
+  restricted?: boolean;
   className?: string;
 }
 
@@ -41,11 +47,13 @@ export function CashOnDeliveryCheckbox({
   onChange,
   total,
   disabled = false,
+  restricted = false,
   className,
 }: Props) {
   const { t } = useTranslation();
   const overCap = total !== undefined && !isCashAllowedForAmount(total);
-  const isDisabled = disabled || overCap;
+  const isDisabled = disabled || overCap || restricted;
+  const off = overCap || restricted;
 
   const payLine =
     total !== undefined
@@ -55,18 +63,20 @@ export function CashOnDeliveryCheckbox({
   return (
     <View className={cn('gap-2', className)}>
       <Checkbox
-        checked={checked && !overCap}
+        checked={checked && !off}
         onChange={onChange}
         disabled={isDisabled}
         label={t('ordering.cod.label')}
         description={
-          overCap
+          restricted
+            ? t('dues.cashRestricted')
+            : overCap
             ? t('ordering.cod.overCap', { amount: formatMoney(CASH_MAX_AMOUNT) })
             : payLine
         }
       />
 
-      {!checked || overCap ? (
+      {!checked || off ? (
         <Text className="px-1 text-xs leading-5 text-text-muted">
           {t('ordering.cod.cardHint')}
         </Text>

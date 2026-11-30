@@ -5,16 +5,15 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import BannerIllustration from '@/components/illustrations/BannerIllustration';
 import {
   AhaarLogo,
+  BannerSlider,
   CartButton,
   CategoryRail,
   ClosingCta,
   DeliveryCoverage,
   FaqSection,
   FoodCard,
-  FoodImage,
   HomeHero,
   HowItWorksSection,
   KitchenVideosRail,
@@ -28,21 +27,19 @@ import {
   PROMO_ASPECT,
   PromoCarousel,
   PromoCodeStrip,
+  SubscriptionProgressCard,
   SubscriptionSummaryCard,
   TestimonialsSection,
   WhyAhaarSection,
 } from '@/components/shared';
 import {
   Avatar,
-  Badge,
   Button,
-  Card,
   EmptyState,
   Skeleton,
   SkeletonCard,
 } from '@/components/ui';
 import type {
-  AppSectionType,
   CatalogSectionContent,
   CtaContent,
   FaqContent,
@@ -69,21 +66,8 @@ import {
 } from '@/lib/query/hooks';
 import { useAuthPromptStore, useCurrentUser, useFilterStore } from '@/lib/store';
 import { cmsHeading, cmsText } from '@/lib/cms';
-import { useFormatters } from '@/lib/i18n/format';
+import { homeBlocks } from '@/lib/homeOrder';
 import { todayISO } from '@/lib/utils';
-
-/**
- * Where the sections that are not CMS types go. Each rides directly behind the
- * first of its anchors the admin has left on, the same way the website pins its
- * bundles after the featured dishes — so switching one section off never takes
- * an unrelated block down with it.
- */
-const MEAL_BOXES_AFTER: AppSectionType[] = ['featured_menu', 'category_showcase', 'plans'];
-const COVERAGE_AFTER: AppSectionType[] = ['testimonials', 'why_us', 'how_it_works', 'faq'];
-
-function anchorOf(sections: HomeSection[], candidates: AppSectionType[]): AppSectionType | null {
-  return candidates.find((type) => sections.some((s) => s.type === type)) ?? null;
-}
 
 /**
  * Home.
@@ -98,15 +82,17 @@ function anchorOf(sections: HomeSection[], candidates: AppSectionType[]): AppSec
  * public catalogue plus an invitation — no wall, no redirect.
  *
  * ── Layout ──────────────────────────────────────────────────────────────────
- * Two halves. The top is pinned and is this customer's own day: greeting,
- * today's meals and their subscription. Nothing the admin
- * does can move it, because it is not marketing.
+ * Two halves. The top is pinned and is this customer's own: the greeting and,
+ * for a running (active or paused) plan, one compact progress card — day X of
+ * Y, meals delivered, the next delivery, one hint, today's meals folded inside.
+ * Nothing the admin does can move it, because it is not marketing. Signed out
+ * (or without a plan) there is no card, and the slider leads.
  *
  * Everything below comes from `GET /home?platform=app` — the same admin panel
- * (Content → Layout & Copy, "Mobile app") and the same banners as the website:
- * which sections appear, in what order, and their copy. Seeded order: hero,
- * banners, categories, dishes (meal boxes pinned behind), kitchen videos,
- * plans, then the pitch.
+ * (Content → Layout & Copy, "Mobile app"): which sections appear, in what
+ * order, and their copy. Seeded order: the banner slider, meal plans, dishes
+ * (meal boxes pinned behind them), then hero, categories, kitchen videos and
+ * the pitch. See `homeBlocks` for where the non-CMS blocks ride.
  *
  * The CMS is additive, never load-bearing: `FALLBACK_HOME_LAYOUT` and an older
  * API both yield a complete screen from shipped copy, so an API problem costs
@@ -115,7 +101,6 @@ function anchorOf(sections: HomeSection[], candidates: AppSectionType[]): AppSec
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { formatDate } = useFormatters();
   const today = todayISO();
 
   const signedIn = useIsSignedIn();
@@ -133,10 +118,15 @@ export default function HomeScreen() {
 
   // Plural: a subscription covers every meal its plan serves, so "today" is up
   // to three deliveries, in time-of-day order.
-  const { deliveries: todaysMeals, isLoading: deliveryLoading } = useTodaysDelivery(
+  const { deliveries: todaysMeals, data: subscriptionDeliveries } = useTodaysDelivery(
     subscription?.id,
     today,
   );
+  // The progress card is for a plan that is running; a paused one still is.
+  const runningSubscription =
+    subscription && (subscription.status === 'active' || subscription.status === 'paused')
+      ? subscription
+      : null;
 
   const { data: plans, isLoading: plansLoading, refetch: refetchPlans } = usePlans();
   const { data: packages, refetch: refetchPackages } = usePackages();
@@ -183,9 +173,7 @@ export default function HomeScreen() {
     router.push('/(tabs)/foods');
   };
 
-  const sections = layout.sections;
-  const mealBoxesAnchor = anchorOf(sections, MEAL_BOXES_AFTER);
-  const coverageAnchor = anchorOf(sections, COVERAGE_AFTER);
+  const blocks = homeBlocks(layout.sections);
 
   /** Meal boxes — bundles from /admin/catalog/packages, bought outright. */
   const mealBoxes =
@@ -226,8 +214,18 @@ export default function HomeScreen() {
       case 'hero':
         return <HomeHero content={section.content as HeroContent | null} className="mt-6" />;
 
-      case 'promo_top':
+      // The app's own slider: pictures and short videos, auto-advancing.
       case 'promo_app':
+        return (
+          <BannerSlider
+            banners={section.banners}
+            heading={cmsText((section.content as PromoContent | null)?.heading) || null}
+            aspectRatio={PROMO_ASPECT.promo_app}
+            className="mt-4"
+          />
+        );
+
+      case 'promo_top':
       case 'promo_mid':
         return (
           <PromoCarousel
@@ -453,167 +451,52 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* Today */}
-        <Animated.View entering={FadeInDown.delay(120).duration(400)} className="px-5">
-          {signedIn && (subLoading || deliveryLoading) ? (
-            <Skeleton className="h-32 w-full" />
-          ) : todaysMeals.length > 0 ? (
-            <Card>
-              <View className="p-5">
-                <View className="flex-row items-start justify-between gap-3">
-                  <View className="flex-1">
-                    <Text className="text-xs font-bold uppercase text-brand-500">
-                      {t('common.time.today')}
-                    </Text>
-                    <Text className="mt-0.5 text-base font-bold text-text-primary">
-                      {formatDate(todaysMeals[0].delivery_date, {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
-                    </Text>
-                  </View>
-
-                  {/* One badge for the day: what matters at a glance is whether
-                      anything can still be changed, not which meal it was. */}
-                  <Badge
-                    label={
-                      todaysMeals.some((m) => m.before_cutoff)
-                        ? t('home.today.canChange')
-                        : t('common.status.locked')
-                    }
-                    variant={
-                      todaysMeals.some((m) => m.before_cutoff) ? 'success' : 'muted'
-                    }
-                  />
-                </View>
-
-                {/* Every meal of the day, in time order — a full-board
-                    subscriber gets breakfast, lunch and dinner here. */}
-                <View className="mt-3 gap-3">
-                  {todaysMeals.map((meal) => (
-                    <View key={meal.id}>
-                      <Text className="text-xs font-semibold uppercase text-text-muted">
-                        {meal.slot?.name ?? t('home.today.mealFallback')}
-                      </Text>
-                      {(meal.items ?? [])
-                        .filter((item) => !item.is_addon)
-                        .map((item) => (
-                          <View key={item.id} className="mt-1.5 flex-row items-center gap-2.5">
-                            <FoodImage
-                              uri={item.menu_item?.image_url}
-                              glyphSize="sm"
-                              className="h-8 w-8 rounded-lg"
-                            />
-                            <Text numberOfLines={1} className="flex-1 text-sm text-text-secondary">
-                              {item.menu_item?.name ?? t('home.today.itemFallback', { id: item.id })}
-                            </Text>
-                          </View>
-                        ))}
-                    </View>
-                  ))}
-                </View>
-
-                <View className="mt-4 flex-row gap-2">
-                  <Button
-                    label={t('home.today.todaysMeals')}
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    className="flex-1"
-                    onPress={() => router.push('/deliveries')}
-                  />
-                  <Button
-                    label={t('home.today.fullSchedule')}
-                    variant="outline"
-                    size="sm"
-                    fullWidth={false}
-                    className="flex-1"
-                    onPress={() => router.push('/schedule')}
-                  />
-                </View>
-              </View>
-            </Card>
-          ) : subscription ? (
-            <Card>
-              <View className="p-5">
-                <Text className="text-sm text-text-secondary">
-                  {t('home.today.noDelivery')}
-                </Text>
-                <Button
-                  label={t('home.today.seeSchedule')}
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3"
-                  onPress={() => router.push('/schedule')}
-                />
-              </View>
-            </Card>
-          ) : (
-            <Card>
-              <View className="items-center p-5">
-                <BannerIllustration width={200} height={100} />
-                <Text className="mt-3 text-center text-base font-bold text-text-primary">
-                  {signedIn ? t('home.invite.startPlan') : t('home.invite.freshMeals')}
-                </Text>
-                <Text className="mt-1 text-center text-sm text-text-secondary">
-                  {t('home.invite.body')}
-                </Text>
-                <View className="mt-4 w-full gap-2">
-                  <Button
-                    label={t('home.invite.browsePlans')}
-                    onPress={() => router.push('/(tabs)/plans')}
-                  />
-                  <Button
-                    label={t('home.invite.orderOneOff')}
-                    variant="outline"
-                    onPress={() => router.push('/(tabs)/foods')}
-                  />
-                </View>
-              </View>
-            </Card>
-          )}
-        </Animated.View>
-
-        {/* Active subscription */}
-        {subscription ? (
-          <View className="mt-6 px-5">
-            <Text className="mb-3 text-lg font-bold text-text-primary">
-              {t('home.subscription.title')}
-            </Text>
+        {/* This customer's plan, compact. Nothing for guests or non-subscribers:
+            the slider and the plans right below it are their invitation. */}
+        {signedIn && subLoading ? (
+          <View className="px-5">
+            <Skeleton className="h-28 w-full" />
+          </View>
+        ) : runningSubscription ? (
+          <Animated.View entering={FadeInDown.delay(120).duration(400)} className="px-5">
+            <SubscriptionProgressCard
+              subscription={runningSubscription}
+              deliveries={subscriptionDeliveries}
+              todaysMeals={todaysMeals}
+              today={today}
+              onOpen={() =>
+                router.push({
+                  pathname: '/subscriptions/[id]',
+                  params: { id: String(runningSubscription.id) },
+                })
+              }
+              onOpenToday={() => router.push('/deliveries')}
+            />
+          </Animated.View>
+        ) : subscription?.status === 'pending' ? (
+          // Awaiting payment: still worth surfacing, with the way to finish it.
+          <View className="px-5">
             <SubscriptionSummaryCard subscription={subscription}>
-              <View className="flex-row gap-2">
-                <Button
-                  label={t('home.today.fullSchedule')}
-                  size="sm"
-                  fullWidth={false}
-                  className="flex-1"
-                  onPress={() => router.push('/schedule')}
-                />
-                <Button
-                  label={t('common.actions.manage')}
-                  variant="outline"
-                  size="sm"
-                  fullWidth={false}
-                  className="flex-1"
-                  onPress={() => router.push('/subscriptions')}
-                />
-              </View>
+              <Button
+                label={t('common.actions.manage')}
+                variant="outline"
+                size="sm"
+                onPress={() => router.push('/subscriptions')}
+              />
             </SubscriptionSummaryCard>
           </View>
         ) : null}
 
         {/* Everything below follows the admin's app layout. */}
-        {sections.map((section) => (
-          <Fragment key={section.type}>
-            {renderSection(section)}
-            {section.type === mealBoxesAnchor ? mealBoxes : null}
-            {section.type === coverageAnchor ? <DeliveryCoverage className="mt-8" /> : null}
+        {blocks.map((block) => (
+          <Fragment key={block.key}>
+            {block.kind === 'section'
+              ? renderSection(block.section)
+              : block.kind === 'meal_boxes'
+                ? mealBoxes
+                : <DeliveryCoverage className="mt-8" />}
           </Fragment>
         ))}
-
-        {/* Every anchor switched off: the bundles still have a place. */}
-        {mealBoxesAnchor === null ? mealBoxes : null}
       </ScrollView>
 
       <LocationSheet

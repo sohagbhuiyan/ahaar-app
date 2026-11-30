@@ -23,6 +23,8 @@ export const KNOWN_TRACKING_STATUSES = [
   'ready_for_pickup',
   'picked_up',
   'on_the_way',
+  // Timeline-only: the rider pressed "I've arrived" (the status stays on_the_way).
+  'arrived',
   'dispatched',
   'delivered',
   'failed',

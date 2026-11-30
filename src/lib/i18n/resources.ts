@@ -6,6 +6,7 @@ import arAccount from './locales/ar/account.json';
 import arAuth from './locales/ar/auth.json';
 import arCatalog from './locales/ar/catalog.json';
 import arCommon from './locales/ar/common.json';
+import arDues from './locales/ar/dues.json';
 import arHome from './locales/ar/home.json';
 import arLocation from './locales/ar/location.json';
 import arOrdering from './locales/ar/ordering.json';
@@ -17,6 +18,7 @@ import bnAccount from './locales/bn/account.json';
 import bnAuth from './locales/bn/auth.json';
 import bnCatalog from './locales/bn/catalog.json';
 import bnCommon from './locales/bn/common.json';
+import bnDues from './locales/bn/dues.json';
 import bnHome from './locales/bn/home.json';
 import bnLocation from './locales/bn/location.json';
 import bnOrdering from './locales/bn/ordering.json';
@@ -28,6 +30,7 @@ import enAccount from './locales/en/account.json';
 import enAuth from './locales/en/auth.json';
 import enCatalog from './locales/en/catalog.json';
 import enCommon from './locales/en/common.json';
+import enDues from './locales/en/dues.json';
 import enHome from './locales/en/home.json';
 import enLocation from './locales/en/location.json';
 import enOrdering from './locales/en/ordering.json';
@@ -41,21 +44,21 @@ export const resources = {
     translation: {
       common: enCommon, tabs: enTabs, home: enHome, catalog: enCatalog, ui: enUi,
       auth: enAuth, profile: enProfile, account: enAccount, ordering: enOrdering, location: enLocation,
-      tracking: enTracking,
+      tracking: enTracking, dues: enDues,
     },
   },
   bn: {
     translation: {
       common: bnCommon, tabs: bnTabs, home: bnHome, catalog: bnCatalog, ui: bnUi,
       auth: bnAuth, profile: bnProfile, account: bnAccount, ordering: bnOrdering, location: bnLocation,
-      tracking: bnTracking,
+      tracking: bnTracking, dues: bnDues,
     },
   },
   ar: {
     translation: {
       common: arCommon, tabs: arTabs, home: arHome, catalog: arCatalog, ui: arUi,
       auth: arAuth, profile: arProfile, account: arAccount, ordering: arOrdering, location: arLocation,
-      tracking: arTracking,
+      tracking: arTracking, dues: arDues,
     },
   },
 } as const;

@@ -66,14 +66,17 @@ export interface HomeLayout {
 
 /** The order this build ships with — what a fresh seed gives the app, too. */
 const SHIPPED_ORDER: AppSectionType[] = [
+  // The slider, then what a customer opens the app to buy (plans, then dishes
+  // with the meal boxes behind them), then everything else in its earlier
+  // order. Mirrors config('homepage.app_order') in ahaar-backend.
+  'promo_app',
+  'plans',
+  'featured_menu',
   'hero',
   'promo_top',
-  'promo_app',
   'promo_codes',
   'category_showcase',
-  'featured_menu',
   'media_videos',
-  'plans',
   'promo_mid',
   'how_it_works',
   'why_us',

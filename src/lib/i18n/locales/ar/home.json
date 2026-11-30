@@ -198,5 +198,32 @@
       "onTime": "توصيل في الموعد",
       "health": "صحتك أولويتنا"
     }
+  },
+  "subscriptionCard": {
+    "open": "افتح اشتراكك: {{plan}}",
+    "dayOf": "اليوم {{day}} من {{total}}",
+    "meals": "تم توصيل {{delivered}} من {{total}} وجبة",
+    "next": "التالي: {{meal}} · {{date}}",
+    "nextToday": "التالي: {{meal}} اليوم",
+    "noUpcoming": "لا توجد توصيلات قادمة",
+    "todaysMeals_zero": "وجبات اليوم ({{count}})",
+    "todaysMeals_one": "وجبة اليوم ({{count}})",
+    "todaysMeals_two": "وجبتا اليوم ({{count}})",
+    "todaysMeals_few": "وجبات اليوم ({{count}})",
+    "todaysMeals_many": "وجبات اليوم ({{count}})",
+    "todaysMeals_other": "وجبات اليوم ({{count}})",
+    "seeToday": "عرض اليوم",
+    "hint": {
+      "paused": "خطتك متوقفة مؤقتاً. يمكنك استئنافها في أي وقت من صفحة اشتراكك.",
+      "renewToday": "تنتهي خطتك اليوم. جدّدها لتستمر وجباتك.",
+      "renewSoon_zero": "تنتهي خطتك اليوم. جدّدها لتستمر وجباتك.",
+      "renewSoon_one": "تبقّى يوم واحد. جدّد خطتك لتستمر وجباتك.",
+      "renewSoon_two": "تبقّى يومان. جدّد خطتك لتستمر وجباتك.",
+      "renewSoon_few": "تبقّت {{count}} أيام. جدّد خطتك لتستمر وجباتك.",
+      "renewSoon_many": "تبقّى {{count}} يومًا. جدّد خطتك لتستمر وجباتك.",
+      "renewSoon_other": "تبقّى {{count}} يوم. جدّد خطتك لتستمر وجباتك.",
+      "changeTomorrow": "لا يزال بإمكانك تغيير وجبة الغد حتى {{time}}.",
+      "swapAvailable": "يمكنك تبديل إحدى وجباتك القادمة بأخرى."
+    }
   }
 }

@@ -21,6 +21,8 @@ import {
   Separator,
 } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
+import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
+import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import type { Subscription } from '@/lib/api/types/subscription';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { isPayable, openCheckout } from '@/lib/payments';
@@ -30,6 +32,7 @@ import {
   useDeliverySlots,
   useIsSignedIn,
   usePlan,
+  useProfile,
 } from '@/lib/query/hooks';
 import { planSlotAsDeliverySlot, slotAvailabilityFor } from '@/lib/slots';
 import { useAuthPromptStore, useCartStore, useCartIsStale } from '@/lib/store';
@@ -75,6 +78,10 @@ export default function CheckoutScreen() {
 
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
+  // A confirmed due puts the account on hold: the API refuses the purchase (403 dues_outstanding).
+  const { data: profile, refetch: refetchProfile } = useProfile();
+  const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
+  const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
 
   /**
    * `after_or_equal:tomorrow` server-side, so today is never valid however
@@ -176,11 +183,16 @@ export default function CheckoutScreen() {
 
   const mealsKnown = planSlots.length > 0;
   const canSubmit =
-    mealsKnown && startDate !== null && !createSubscription.isPending;
+    mealsKnown &&
+    startDate !== null &&
+    !holdNotice &&
+    refusal?.kind !== 'dues_outstanding' &&
+    !createSubscription.isPending;
 
   const submit = () => {
     if (!canSubmit || !startDate) return;
     setSubmitError(null);
+    setRefusal(null);
 
     createSubscription.mutate(
       {
@@ -194,6 +206,13 @@ export default function CheckoutScreen() {
       },
       {
         onError: (error) => {
+          const dues = duesRefusal(error);
+          if (dues) {
+            setRefusal(dues);
+            void refetchProfile();
+            toast.error(dues.message ?? t('ordering.checkout.failed'));
+            return;
+          }
           setSubmitError(error);
           toast.error(isApiError(error) ? error.message : t('ordering.checkout.failed'));
         },
@@ -222,6 +241,11 @@ export default function CheckoutScreen() {
 
         {submitError ? (
           <InlineError error={submitError} className="mx-5 mb-4" />
+        ) : null}
+        {refusal ? (
+          <DuesRefusalCard refusal={refusal} className="mx-5 mb-4" />
+        ) : holdNotice ? (
+          <AccountNoticeCard notice={holdNotice} className="mx-5 mb-4" />
         ) : null}
 
         <View className="px-5">

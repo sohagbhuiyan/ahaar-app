@@ -40,6 +40,8 @@ export interface ServerCart {
   cash_limit: number | null;
   /** Too big for one cash-on-delivery order — checkout would refuse it. */
   exceeds_cash_limit: boolean;
+  /** Cash on delivery is paused for this customer (an open due from a returned cash order). */
+  cash_restricted: boolean;
 }
 
 export interface CartLinesBody {
@@ -86,6 +88,7 @@ export function normalizeCart(raw: Raw | undefined | null): ServerCart {
     has_unavailable: Boolean(raw?.has_unavailable),
     cash_limit: raw?.cash_limit != null ? num(raw.cash_limit) : null,
     exceeds_cash_limit: Boolean(raw?.exceeds_cash_limit),
+    cash_restricted: Boolean(raw?.cash_restricted),
   };
 }
 

@@ -33,6 +33,8 @@ export { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 export { OfflineBanner } from './OfflineBanner';
 export { CashOnDeliveryCheckbox } from './CashOnDeliveryCheckbox';
 export { PromoCarousel, PROMO_ASPECT } from './PromoCarousel';
+export { BannerSlider } from './BannerSlider';
+export { SubscriptionProgressCard } from './SubscriptionProgressCard';
 export { PromoCodeStrip } from './PromoCodeStrip';
 export { LocationRequiredCard } from './LocationRequiredCard';
 export { KitchenVideosRail } from './KitchenVideosRail';

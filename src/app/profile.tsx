@@ -16,6 +16,7 @@ import {
   OfflineBanner,
   ScreenHeader,
 } from '@/components/shared';
+import { AccountStandingNotice } from '@/components/shared/DuesNotice';
 import {
   AlertDialog,
   Avatar,
@@ -320,6 +321,9 @@ export default function ProfileScreen() {
               ) : null}
             </View>
           </View>
+
+          {/* Open dues from a returned cash order: on hold, or cash on delivery paused. */}
+          <AccountStandingNotice className="mb-6" />
 
           {/* Shortcuts */}
           <View className="mb-6 gap-2">

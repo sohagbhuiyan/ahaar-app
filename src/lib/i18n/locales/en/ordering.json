@@ -204,6 +204,8 @@
     "removeUnavailable": "Some items are no longer available. Remove them to place your order.",
     "phone": "Phone number",
     "phoneHint": "The rider calls this number if they need you.",
-    "phoneInvalid": "Enter a valid phone number."
+    "phoneInvalid": "Enter a valid phone number.",
+    "goneOne": "{{name}} is no longer available. Remove it to place your order.",
+    "goneMany": "{{names}} are no longer available. Remove them to place your order."
   }
 }
