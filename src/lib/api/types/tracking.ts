@@ -118,6 +118,8 @@ export interface TrackingRoute {
 export interface Tracking {
   subject: 'order' | 'delivery';
   id: number;
+  /** YYMMDD-NNN for an order. */
+  order_number: string | null;
   status: TrackingStatus;
   /** The order's money/lifecycle status; null for subscription deliveries. */
   order_status: string | null;

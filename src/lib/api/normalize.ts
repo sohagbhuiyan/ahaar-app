@@ -415,6 +415,7 @@ export function normalizeOrder(raw: Raw): Order {
   const items = raw.items as Raw[] | undefined;
   return {
     id: raw.id as number,
+    order_number: (raw.order_number as string | null | undefined) ?? null,
     type: raw.type as Order['type'],
     subscription_id: (raw.subscription_id as number | null) ?? null,
     daily_delivery_id: (raw.daily_delivery_id as number | null) ?? null,
@@ -459,6 +460,7 @@ export function normalizeSubscription(raw: Raw): Subscription {
   const slots = raw.slots as Raw[] | undefined;
   return {
     id: raw.id as number,
+    order_number: (raw.order_number as string | null | undefined) ?? null,
     plan: plan ? normalizePlan(plan) : undefined,
     address_id: (raw.address_id as number | null) ?? null,
     delivery_address: normalizeDeliveryAddress(raw.delivery_address),

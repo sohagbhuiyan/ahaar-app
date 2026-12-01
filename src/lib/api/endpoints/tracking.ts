@@ -94,6 +94,7 @@ export function normalizeTracking(raw: Raw): Tracking {
   return {
     subject: raw.subject === 'delivery' ? 'delivery' : 'order',
     id: Number(raw.id),
+    order_number: str(raw.order_number),
     status: (str(raw.status) ?? 'placed') as Tracking['status'],
     order_status: str(raw.order_status),
     is_live: Boolean(raw.is_live),

@@ -51,6 +51,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { orderingClosedStatus, type OrderingStatus } from '@/lib/api/endpoints/ordering';
 import { useAuthPromptStore, useInstantOrderStore } from '@/lib/store';
 import { formatMoney } from '@/lib/utils';
+import { orderRef } from '@/lib/orderNumber';
 
 const newAttemptKey = () => `cart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -216,8 +217,8 @@ export default function InstantOrderScreen() {
           // prompt to have the money ready.
           toast.success(
             useCash
-              ? t('ordering.order.confirmedCash', { id: order.id })
-              : t('ordering.order.placed', { id: order.id }),
+              ? t('ordering.order.confirmedCash', { id: orderRef(order) })
+              : t('ordering.order.placed', { id: orderRef(order) }),
           );
 
           // `test` settles on the spot; a real gateway leaves a page to pay on.

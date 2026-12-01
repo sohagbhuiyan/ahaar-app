@@ -18,6 +18,7 @@ import { isPayable } from '@/lib/payments';
 import { useIsSignedIn, useSubscriptions } from '@/lib/query/hooks';
 import { useAuthPromptStore } from '@/lib/store';
 import { formatMoney, formatShortDate } from '@/lib/utils';
+import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
   active: 'success',
@@ -119,7 +120,7 @@ export default function SubscriptionsScreen() {
                           {subscription.plan?.name ?? t('account.planNumber', { id: subscription.id })}
                         </Text>
                         <Text className="mt-0.5 text-xs text-text-muted">
-                          {'\u2068'}#{subscription.id}{'\u2069'}
+                          {'\u2068'}#{orderRef(subscription)}{'\u2069'}
                           {meals ? ` · ${meals}` : ''}
                           {subscription.plan
                             ? ` · ${t('common.units.day', { count: subscription.plan.duration_days })}`

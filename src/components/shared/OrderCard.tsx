@@ -9,6 +9,7 @@ import { isOrderInFlight } from '@/lib/tracking/status';
 import { formatMoney, formatShortDate } from '@/lib/utils';
 
 import { LiveStatusPill } from './LiveStatusPill';
+import { orderRef } from '@/lib/orderNumber';
 
 interface Props {
   order: Order;
@@ -53,7 +54,7 @@ function OrderCardComponent({ order, slotName, onPress, action }: Props) {
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
             <Text className="text-sm font-bold text-text-primary">
-              {t(TYPE_LABEL[order.type] ?? 'ordering.orderType.order')} · #{order.id}
+              {t(TYPE_LABEL[order.type] ?? 'ordering.orderType.order')} · #{orderRef(order)}
             </Text>
             <Text className="mt-0.5 text-xs text-text-muted">
               {formatShortDate(order.delivery_date)}

@@ -26,6 +26,7 @@ import {
 import { formatDayMonth } from '@/lib/deliveries';
 import { useAuthHydrated, useAuthPromptStore } from '@/lib/store';
 import { formatShortDate, isToday, todayISO } from '@/lib/utils';
+import { orderRef } from '@/lib/orderNumber';
 
 /**
  * My Plan — the complete food schedule, every day of the subscription.
@@ -161,7 +162,7 @@ export default function ScheduleScreen() {
         subtitle={
           meals
             ? t('account.schedule.everyDay', { meals })
-            : t('account.subscriptionNumber', { id: subscription.id })
+            : t('account.subscriptionNumber', { id: orderRef(subscription) })
         }
       />
       <OfflineBanner />

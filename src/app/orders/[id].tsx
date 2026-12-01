@@ -43,6 +43,7 @@ import { queryKeys } from '@/lib/query/keys';
 import { orderHasTracking, trackingAheadOfOrder } from '@/lib/tracking/status';
 import { slotWindow } from '@/lib/slots';
 import { formatLongDate, formatMoney } from '@/lib/utils';
+import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<OrderStatus, BadgeVariant> = {
   pending: 'warning',
@@ -155,7 +156,7 @@ export default function OrderDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <ScreenHeader
-        title={t('ordering.orderDetail.title', { id: order.id })}
+        title={t('ordering.orderDetail.title', { id: orderRef(order) })}
         subtitle={t(TYPE_LABEL[order.type] ?? 'ordering.orderType.order')}
       />
       <OfflineBanner />

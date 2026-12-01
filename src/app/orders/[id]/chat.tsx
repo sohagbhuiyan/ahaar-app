@@ -12,7 +12,8 @@ import { CHAT_MAX_LENGTH } from '@/lib/api/endpoints/chat';
 import type { ChatTemplate } from '@/lib/api/types/chat';
 import type { ChatFailure } from '@/lib/chat/errors';
 import type { ChatBubble } from '@/lib/chat/thread';
-import { useOrderChat } from '@/lib/query/hooks';
+import { useOrder, useOrderChat } from '@/lib/query/hooks';
+import { orderRef } from '@/lib/orderNumber';
 
 /**
  * The chat with the rider of one instant order.
@@ -32,6 +33,8 @@ export default function OrderChatScreen() {
     [t],
   );
   const chat = useOrderChat(id, { focused, onSendError });
+  // Usually already cached from the order screen: its 261201-001 number for the header.
+  const { data: order } = useOrder(id);
 
   const [draft, setDraft] = useState('');
   const list = useRef<FlatList<ChatBubble>>(null);
@@ -56,7 +59,7 @@ export default function OrderChatScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top', 'left', 'right']}>
-      <ScreenHeader title={riderName} subtitle={t('chat.subtitle', { id })} />
+      <ScreenHeader title={riderName} subtitle={t('chat.subtitle', { id: order ? orderRef(order) : id })} />
       <OfflineBanner />
       <ChatBanner
         availability={chat.availability}

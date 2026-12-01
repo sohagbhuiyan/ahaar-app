@@ -18,6 +18,8 @@ export type SubscriptionStatus =
 /** `App\Http\Resources\Customer\SubscriptionResource` */
 export interface Subscription {
   id: number;
+  /** YYMMDD-NNN — the number people read (e.g. 261201-001). Use orderRef(). */
+  order_number: string | null;
   /** Only present when eager-loaded (show/store do; index does too). */
   plan?: Plan;
   address_id: number | null;

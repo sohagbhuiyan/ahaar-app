@@ -102,6 +102,8 @@ export interface OrderItem {
 /** `App\Http\Resources\Customer\OrderResource` */
 export interface Order {
   id: number;
+  /** YYMMDD-NNN — the number people read (e.g. 261201-001). Use orderRef(). */
+  order_number: string | null;
   type: OrderType;
   subscription_id: number | null;
   daily_delivery_id: number | null;

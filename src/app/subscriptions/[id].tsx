@@ -35,6 +35,7 @@ import {
 } from '@/lib/query/hooks';
 import { slotWindow } from '@/lib/slots';
 import { formatLongDate, formatMoney, formatShortDate, todayISO } from '@/lib/utils';
+import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
   active: 'success',
@@ -142,7 +143,7 @@ export default function SubscriptionDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <ScreenHeader
-        title={subscription.plan?.name ?? t('account.subscriptionNumber', { id: subscription.id })}
+        title={subscription.plan?.name ?? t('account.subscriptionNumber', { id: orderRef(subscription) })}
         subtitle={`\u2068#${subscription.id}\u2069${meals.length > 0 ? ` · ${meals.map((m) => m.name).join(', ')}` : ''}`}
       />
       <OfflineBanner />
