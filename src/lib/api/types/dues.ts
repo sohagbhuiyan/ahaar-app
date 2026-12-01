@@ -12,6 +12,8 @@ export type DueStatus = 'pending_review' | 'confirmed';
 export interface CustomerDueSummary {
   id: number;
   order_id: number;
+  /** 261201-001; absent on older payloads. */
+  order_number?: string | null;
   amount: number;
   currency: string;
   status: DueStatus;

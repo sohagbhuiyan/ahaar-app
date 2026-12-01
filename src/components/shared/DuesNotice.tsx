@@ -29,9 +29,9 @@ function ContactSupport({ tone }: { tone: 'danger' | 'warning' }) {
 export function accountNoticeText(t: TFunction, notice: AccountNotice): string {
   if (notice.kind === 'hold') {
     const amount = formatMoney(notice.amount);
-    return notice.orderId ? t('dues.hold', { order: notice.orderId, amount }) : t('dues.holdNoOrder', { amount });
+    return notice.orderId ? t('dues.hold', { order: notice.orderNumber ?? notice.orderId, amount }) : t('dues.holdNoOrder', { amount });
   }
-  return notice.orderId ? t('dues.cashPaused', { order: notice.orderId }) : t('dues.cashPausedNoOrder');
+  return notice.orderId ? t('dues.cashPaused', { order: notice.orderNumber ?? notice.orderId }) : t('dues.cashPausedNoOrder');
 }
 
 export function AccountNoticeCard({ notice, className }: { notice: AccountNotice; className?: string }) {

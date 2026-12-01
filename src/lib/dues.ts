@@ -24,6 +24,7 @@ export function normalizeDueSummary(raw: Raw): CustomerDueSummary {
   return {
     id: num(r.id),
     order_id: num(r.order_id),
+    order_number: (typeof r.order_number === 'string' && r.order_number ? r.order_number : undefined),
     amount: num(r.amount),
     currency: currencyOf(r.currency),
     status: r.status === 'confirmed' ? 'confirmed' : ('pending_review' as DueStatus),
@@ -48,8 +49,8 @@ export function normalizeAccountStanding(raw: unknown): AccountStanding | null {
 // ── Which notice the account shows ──────────────────────────────────────────
 
 export type AccountNotice =
-  | { kind: 'hold'; orderId: number | null; amount: number; currency: string }
-  | { kind: 'cash_paused'; orderId: number | null };
+  | { kind: 'hold'; orderId: number | null; orderNumber?: string; amount: number; currency: string }
+  | { kind: 'cash_paused'; orderId: number | null; orderNumber?: string };
 
 /** Hold (a confirmed due) beats paused cash (a due under review); nothing open → null. */
 export function accountNotice(standing: AccountStanding | null | undefined): AccountNotice | null {
@@ -59,13 +60,14 @@ export function accountNotice(standing: AccountStanding | null | undefined): Acc
     return {
       kind: 'hold',
       orderId: confirmed[0]?.order_id ?? standing.dues[0]?.order_id ?? null,
+      orderNumber: (confirmed[0] ?? standing.dues[0])?.order_number ?? undefined,
       amount: standing.outstanding > 0 ? standing.outstanding : confirmed.reduce((s, d) => s + d.amount, 0),
       currency: standing.currency,
     };
   }
   if (standing.cash_blocked) {
     const pending = standing.dues.find((d) => d.status === 'pending_review') ?? standing.dues[0];
-    return { kind: 'cash_paused', orderId: pending?.order_id ?? null };
+    return { kind: 'cash_paused', orderId: pending?.order_id ?? null, orderNumber: pending?.order_number ?? undefined };
   }
   return null;
 }
@@ -78,6 +80,7 @@ export interface DuesRefusal {
   outstanding: number;
   currency: string;
   orderId: number | null;
+  orderNumber?: string;
 }
 
 /**
@@ -96,6 +99,7 @@ export function duesRefusal(error: unknown): DuesRefusal | null {
       outstanding: num(details.outstanding),
       currency: currencyOf(details.currency),
       orderId: first?.order_id ?? null,
+      orderNumber: first?.order_number ?? undefined,
     };
   }
   if (error.reason === 'cash_restricted' || details.reason === 'cash_restricted') {
