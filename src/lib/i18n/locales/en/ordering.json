@@ -235,6 +235,10 @@
     "whatsapp": "WhatsApp",
     "open": "Open WhatsApp",
     "expires": "Not paid by {{time}}? The order is cancelled automatically.",
-    "noWhatsApp": "No WhatsApp on this phone? Message the number above from another phone and mention the order number. Long-press to copy."
+    "noWhatsApp": "No WhatsApp on this phone? Message the number above from another phone and mention the order number. Long-press to copy.",
+    "hintExtras": "We'll open WhatsApp to arrange payment with our team. They're added to your meal once we receive it; unpaid ones are cancelled at the kitchen cutoff.",
+    "extrasPlaced": "Extras reserved — pay on WhatsApp to add them to your meal",
+    "guestPlaced": "Guest portions reserved — pay on WhatsApp to add them to your meal",
+    "placeNoAmount": "Place order · pay on WhatsApp"
   }
 }
