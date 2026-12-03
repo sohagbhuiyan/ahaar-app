@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import { toast } from 'sonner-native';
@@ -14,10 +14,9 @@ import {
   Stepper,
 } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
+import { uuidV4 } from '@/lib/id';
 import type { Order } from '@/lib/api/types/order';
 import {
-  CASH_GATEWAY,
-  isCashAllowedForAmount,
   isPayable,
   MANUAL_GATEWAY,
   openCheckout,
@@ -32,15 +31,17 @@ import {
 } from '@/lib/query/hooks';
 import { cn, formatMoney } from '@/lib/utils';
 
-import { CashOnDeliveryCheckbox } from './CashOnDeliveryCheckbox';
 import { FoodImage } from './FoodImage';
 
-type Pay = 'card' | 'cash' | 'manual';
+type Pay = 'card' | 'manual';
 
 /**
- * Card (the API's default), cash on delivery, or bKash / Nagad over WhatsApp:
- * one choice, two checkboxes that untick each other, as on the order screen.
- * bKash is offered only while the server says so (`/payment-methods`).
+ * Card (the API's default) or bKash / Nagad over WhatsApp. bKash is offered
+ * only while the server says so (`/payment-methods`).
+ *
+ * No cash on delivery here: extras and guest portions ride on the plan's
+ * car-route plate, and car stops never ask the rider to collect money, so it
+ * would go out unpaid. The API refuses `cash` for both.
  */
 function usePaymentChoice() {
   const { data: methods } = usePaymentMethods();
@@ -53,7 +54,6 @@ function usePaymentChoice() {
     manualLabel,
     /** What was ticked, with bKash dropped if it has since been switched off. */
     pay: pay === 'manual' && !manualOffered ? 'card' : pay,
-    chooseCash: (next: boolean) => setPay(next ? 'cash' : 'card'),
     chooseManual: (next: boolean) => setPay(next ? 'manual' : 'card'),
     reset: () => setPay('card'),
   };
@@ -61,7 +61,35 @@ function usePaymentChoice() {
 
 /** The request field for a choice; card sends none so the API's default applies. */
 function gatewayFor(pay: Pay) {
-  return pay === 'cash' ? { gateway: CASH_GATEWAY } : pay === 'manual' ? { gateway: MANUAL_GATEWAY } : {};
+  return pay === 'manual' ? { gateway: MANUAL_GATEWAY } : {};
+}
+
+/**
+ * One Idempotency-Key per order attempt, as on the order screen.
+ *
+ * Retrying the same thing after a dropped response reuses the key, so the
+ * server hands back the order it already made. Anything else gets a fresh
+ * key: a new order after a success, or a changed basket after a failure.
+ * (A key built from the basket itself made a second, identical order reuse
+ * the first one's key, and so its payment: it was never confirmed.)
+ */
+function useAttemptKey(prefix: string) {
+  const attempt = useRef<{ key: string; what: string | null }>({ key: `${prefix}-${uuidV4()}`, what: null });
+
+  return {
+    /** The key for sending `what`; a different `what` than last time starts a new attempt. */
+    keyFor: (what: string) => {
+      if (attempt.current.what !== null && attempt.current.what !== what) {
+        attempt.current = { key: `${prefix}-${uuidV4()}`, what: null };
+      }
+      attempt.current.what = what;
+      return attempt.current.key;
+    },
+    /** After a success or a dismissal: the next order is a new attempt. */
+    next: () => {
+      attempt.current = { key: `${prefix}-${uuidV4()}`, what: null };
+    },
+  };
 }
 
 interface ExtraProps {
@@ -108,8 +136,9 @@ export function ExtraOrderSheet({
   const [picked, setPicked] = useState<Record<number, number>>({});
   /** package_id → quantity. */
   const [bundles, setBundles] = useState<Record<number, number>>({});
-  /** Card is the default; cash and bKash / Nagad are deliberate choices. */
+  /** Card is the default; bKash / Nagad is a deliberate choice. */
   const payment = usePaymentChoice();
+  const attempt = useAttemptKey('extra');
 
   /**
    * Clear on the way out rather than in an effect watching `open`.
@@ -125,6 +154,7 @@ export function ExtraOrderSheet({
     setPicked({});
     setBundles({});
     payment.reset();
+    attempt.next();
     createExtra.reset();
     onClose();
   };
@@ -157,17 +187,11 @@ export function ExtraOrderSheet({
 
   const lineCount = lines.length + packageLines.length;
 
-  /** Cash, but only while the basket is still under the ceiling. */
-  const useCash = payment.pay === 'cash' && isCashAllowedForAmount(total);
   const useManual = payment.pay === 'manual';
-  const pay: Pay = useCash ? 'cash' : useManual ? 'manual' : 'card';
+  const pay: Pay = useManual ? 'manual' : 'card';
 
-  /**
-   * One key per (delivery, exact selection). A retry after a dropped response
-   * hits the same key and cannot double-charge; changing the selection is
-   * legitimately a different order.
-   */
-  const idempotencyKey = `extra-${deliveryId}-${pay}-${[
+  /** What this attempt sends: the same basket again is a retry, anything else a new order. */
+  const basket = `${deliveryId}-${pay}-${[
     ...lines.map((l) => `i${l.menu_item_id}x${l.quantity}`),
     ...packageLines.map((l) => `p${l.package_id}x${l.quantity}`),
   ]
@@ -176,6 +200,7 @@ export function ExtraOrderSheet({
 
   const submit = () => {
     if (lineCount === 0 || !beforeCutoff) return;
+    const idempotencyKey = attempt.keyFor(basket);
 
     createExtra.mutate(
       {
@@ -192,13 +217,10 @@ export function ExtraOrderSheet({
           setPicked({});
           setBundles({});
           payment.reset();
+          attempt.next();
           onClose();
           toast.success(
-            pay === 'manual'
-              ? t('ordering.manual.extrasPlaced')
-              : pay === 'cash'
-                ? t('ordering.extras.addedCash')
-                : t('ordering.extras.added'),
+            pay === 'manual' ? t('ordering.manual.extrasPlaced') : t('ordering.extras.added'),
           );
           if (pay === 'manual') {
             // Nothing goes on the plate until staff see the money; the order
@@ -226,11 +248,9 @@ export function ExtraOrderSheet({
           label={
             lineCount === 0
               ? t('ordering.addons.addExtras')
-              : useCash
-                ? t('ordering.extras.addPayCash', { amount: formatMoney(total) })
-                : useManual
-                  ? t('ordering.manual.place', { amount: formatMoney(total) })
-                  : t('ordering.extras.addAmount', { amount: formatMoney(total) })
+              : useManual
+                ? t('ordering.manual.place', { amount: formatMoney(total) })
+                : t('ordering.extras.addAmount', { amount: formatMoney(total) })
           }
           size="lg"
           loading={createExtra.isPending}
@@ -423,26 +443,18 @@ export function ExtraOrderSheet({
             );
           })}
 
-          {/* Only once there is something to pay for — an empty basket has no
-              payment method to choose. */}
-          {lineCount > 0 ? (
+          {/* Only once there is something to pay for, and only when there is a
+              choice: card alone needs no question. */}
+          {lineCount > 0 && payment.manualOffered ? (
             <View className="gap-3 border-t border-border pt-5">
               <Text className="text-sm font-bold text-text-primary">{t('ordering.payment')}</Text>
-              <CashOnDeliveryCheckbox
-                checked={payment.pay === 'cash'}
-                onChange={payment.chooseCash}
-                total={total}
+              <Checkbox
+                checked={useManual}
+                onChange={payment.chooseManual}
                 disabled={!beforeCutoff}
+                label={t('ordering.manual.label', { method: payment.manualLabel })}
+                description={t('ordering.manual.hintExtras')}
               />
-              {payment.manualOffered ? (
-                <Checkbox
-                  checked={useManual}
-                  onChange={payment.chooseManual}
-                  disabled={!beforeCutoff}
-                  label={t('ordering.manual.label', { method: payment.manualLabel })}
-                  description={t('ordering.manual.hintExtras')}
-                />
-              ) : null}
             </View>
           ) : null}
         </View>
@@ -477,12 +489,14 @@ export function GuestOrderSheet({
   const [guests, setGuests] = useState(1);
   const payment = usePaymentChoice();
   const pay = payment.pay;
+  const attempt = useAttemptKey('guest');
   const createGuest = useCreateGuestOrder();
 
   /** Reset on dismissal, not in an effect — see `ExtraOrderSheet`. */
   const handleClose = () => {
     setGuests(1);
     payment.reset();
+    attempt.next();
     createGuest.reset();
     onClose();
   };
@@ -497,18 +511,17 @@ export function GuestOrderSheet({
           guests_count: guests,
           ...gatewayFor(pay),
         },
-        idempotencyKey: `guest-${deliveryId}-${pay}-${guests}`,
+        idempotencyKey: attempt.keyFor(`${deliveryId}-${pay}-${guests}`),
       },
       {
         onSuccess: async (order) => {
           payment.reset();
+          attempt.next();
           onClose();
           toast.success(
             pay === 'manual'
               ? t('ordering.manual.guestPlaced')
-              : pay === 'cash'
-                ? t('ordering.guest.addedCash', { count: guests })
-                : t('ordering.guest.added', { count: guests }),
+              : t('ordering.guest.added', { count: guests }),
           );
           if (pay === 'manual') {
             await openWhatsApp(order.payment?.manual?.whatsapp_url);
@@ -579,19 +592,9 @@ export function GuestOrderSheet({
         className="mt-4"
       />
 
-      <View className="mt-5 gap-3 border-t border-border pt-5">
-        <Text className="text-sm font-bold text-text-primary">{t('ordering.payment')}</Text>
-        {/*
-          No `total`: guest portions are priced from the delivery's own items
-          server-side, so the app has no figure to quote until the order comes
-          back. The box says what will happen without inventing an amount.
-        */}
-        <CashOnDeliveryCheckbox
-          checked={pay === 'cash'}
-          onChange={payment.chooseCash}
-          disabled={!beforeCutoff}
-        />
-        {payment.manualOffered ? (
+      {payment.manualOffered ? (
+        <View className="mt-5 gap-3 border-t border-border pt-5">
+          <Text className="text-sm font-bold text-text-primary">{t('ordering.payment')}</Text>
           <Checkbox
             checked={pay === 'manual'}
             onChange={payment.chooseManual}
@@ -599,8 +602,8 @@ export function GuestOrderSheet({
             label={t('ordering.manual.label', { method: payment.manualLabel })}
             description={t('ordering.manual.hintExtras')}
           />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </Sheet>
   );
 }
