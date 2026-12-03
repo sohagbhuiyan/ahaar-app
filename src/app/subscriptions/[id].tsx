@@ -7,6 +7,7 @@ import { toast } from 'sonner-native';
 
 import {
   DeliveryAddressBlock,
+  ManualPaymentCard,
   OfflineBanner,
   QuotaMeterList,
   ScreenHeader,
@@ -158,6 +159,8 @@ export default function SubscriptionDetailScreen() {
       >
         {/* Nothing is generated until the payment settles, so an unpaid
             subscription looks identical to a broken one unless we say so. */}
+        <ManualPaymentCard payment={subscription.payment} className="mb-4" />
+
         {awaitingPayment ? (
           <Card className="mb-4 border-warning">
             <View className="p-5">
@@ -462,6 +465,13 @@ export default function SubscriptionDetailScreen() {
             label={t('account.schedule.changeMeal')}
             variant="outline"
             onPress={() => router.push('/deliveries')}
+          />
+          {/* A support conversation about this plan; the day can be picked there. */}
+          <Button
+            testID="plan-get-help"
+            label={t('support.getHelpPlan')}
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/support/new', params: { subscription: String(subscription.id) } })}
           />
         </View>
       </ScrollView>

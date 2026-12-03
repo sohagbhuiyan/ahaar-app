@@ -1,0 +1,80 @@
+{
+  "title": "Help & support",
+  "subtitle": "Write to the AHAAR team about an order, your plan or anything else. We answer here, and you get a notification.",
+  "profileHint": "Questions, problems, feedback",
+  "new": "New request",
+  "signInTitle": "Sign in for help",
+  "signInBody": "Sign in to write to our team and see their replies.",
+  "signInReason": "to contact support",
+  "emptyTitle": "No conversations yet",
+  "emptyBody": "A question about an order or your plan? Tap “Get help” on it, or start a new request.",
+  "photo": "Photo",
+  "teamPrefix": "AHAAR:",
+  "newReplies_one": "{{count}} new reply",
+  "newReplies_other": "{{count}} new replies",
+  "about": {
+    "order": "About order {{number}}",
+    "subscription": "About plan {{number}}"
+  },
+  "categories": {
+    "general": "General question",
+    "payment": "Payment",
+    "delivery": "Delivery",
+    "account": "My account",
+    "feedback": "Feedback",
+    "other": "Something else"
+  },
+  "status": {
+    "open": "With our team",
+    "awaiting_staff": "With our team",
+    "awaiting_customer": "Replied",
+    "resolved": "Resolved"
+  },
+  "newTitle": "How can we help?",
+  "newSubtitle": "Tell us what happened. Photos help (up to 3).",
+  "topic": "Topic",
+  "orderTip": "About a specific order? Open it and tap “Get help with this order” — we then see its details right away.",
+  "subjectLabel": "Subject (optional)",
+  "subjectPlaceholder": "In a few words",
+  "dayLabel": "Which day? (optional)",
+  "wholePlan": "Whole plan",
+  "dayHint": "Pick the delivery day if your question is about one meal.",
+  "messageLabel": "Your message",
+  "messagePlaceholder": "Describe the problem or question…",
+  "replyTime": "We usually reply within a few hours, during opening hours.",
+  "addedToOpen": "Added to your open conversation about this.",
+  "sent": "Sent — we will reply here.",
+  "error": "Could not send. Please try again.",
+  "notFoundTitle": "Conversation not found",
+  "notFoundBody": "It may have been removed, or it belongs to another account.",
+  "aboutDay": "About {{date}}",
+  "open": {
+    "order": "View order",
+    "subscription": "View plan"
+  },
+  "resolvedCanReopen": "This conversation is resolved. Writing again reopens it.",
+  "closed": "This conversation is closed. Start a new request if you still need help.",
+  "getHelpOrder": "Get help with this order",
+  "getHelpPlan": "Get help with my plan",
+  "thread": {
+    "you": "You",
+    "team": "{{name}} · AHAAR Support",
+    "teamName": "AHAAR Support",
+    "openPhoto": "Open photo",
+    "photoRemoved": "Photo removed",
+    "seen": "Seen"
+  },
+  "composer": {
+    "placeholder": "Write a message…",
+    "inputA11y": "Message to AHAAR support",
+    "send": "Send",
+    "sending": "Sending…",
+    "addPhoto": "Add photo ({{count}} of {{max}})",
+    "removePhoto": "Remove photo",
+    "refused": {
+      "type": "Only photos can be attached (JPG, PNG, WebP or HEIC).",
+      "size": "That photo is too large (max {{mb}} MB).",
+      "count": "You can attach up to {{max}} photos."
+    }
+  }
+}

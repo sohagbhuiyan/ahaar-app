@@ -161,7 +161,7 @@ export interface CreateSubscriptionPayload {
   /** YYYY-MM-DD — must be tomorrow or later. */
   start_date: string;
   /** Defaults server-side to `payments.default`; 'test' during development. */
-  gateway?: 'test' | 'mollie' | 'stripe';
+  gateway?: 'test' | 'mollie' | 'stripe' | 'manual';
 }
 
 /** POST /subscriptions/{id}/pause */

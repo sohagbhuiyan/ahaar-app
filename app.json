@@ -74,6 +74,14 @@
       "expo-font",
       "expo-video",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ahaar lets you attach photos from your library to a support request.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",

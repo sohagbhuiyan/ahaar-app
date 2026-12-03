@@ -158,4 +158,8 @@ export interface Tracking {
 export type PushData =
   | { type: 'order.status'; order_id: string; status?: string }
   | { type: 'delivery.status'; delivery_id: string; status?: string }
-  | { type: 'chat.message'; order_id: string; message_id?: string };
+  | { type: 'chat.message'; order_id: string; message_id?: string }
+  /** An unpaid bKash / Nagad plan was cancelled (`payment.expired` with a subscription). */
+  | { type: 'subscription.payment'; subscription_id: string; status?: string }
+  /** The AHAAR team answered (or resolved) one of my support conversations. */
+  | { type: 'support.message'; thread_id: string; status?: string };

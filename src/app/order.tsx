@@ -16,6 +16,7 @@ import {
 } from '@/components/shared';
 import {
   Badge,
+  Checkbox,
   Button,
   Card,
   EmptyState,
@@ -33,6 +34,8 @@ import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { normalizePhone } from '@/lib/phone';
 import {
   CASH_GATEWAY,
+  MANUAL_GATEWAY,
+  openWhatsApp,
   isCashAllowedForAmount,
   isPayable,
   openCheckout,
@@ -44,6 +47,7 @@ import {
   useCheckoutCart,
   useIsSignedIn,
   useOrderingStatus,
+  usePaymentMethods,
   ORDERING_STATUS_KEY,
   useProfile,
 } from '@/lib/query/hooks';
@@ -164,6 +168,22 @@ export default function InstantOrderScreen() {
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
   const useCash = payWithCash && cashAllowed;
 
+  // bKash / Nagad, arranged on WhatsApp and confirmed by staff. Offered only
+  // while the server says so; not paused by a cash due (it is paid up front).
+  const { data: paymentMethods } = usePaymentMethods();
+  const manualOffered = !!paymentMethods?.manual.enabled;
+  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
+  const [payManual, setPayManual] = useState(false);
+  const useManual = payManual && manualOffered && !useCash;
+  const chooseCash = (next: boolean) => {
+    setPayWithCash(next);
+    if (next) setPayManual(false);
+  };
+  const chooseManual = (next: boolean) => {
+    setPayManual(next);
+    if (next) setPayWithCash(false);
+  };
+
   /**
    * One key per attempt, not per basket. Kept across a dropped response (a
    * retry is the same attempt and returns the same order), replaced after any
@@ -202,7 +222,7 @@ export default function InstantOrderScreen() {
           expected_total: total,
           ...(needsPhone && e164 ? { phone: e164 } : {}),
           // Omitted unless cash is chosen, so the API uses its default gateway.
-          ...(useCash ? { gateway: CASH_GATEWAY } : {}),
+          ...(useCash ? { gateway: CASH_GATEWAY } : useManual ? { gateway: MANUAL_GATEWAY } : {}),
         },
         idempotencyKey: attemptKey.current,
       },
@@ -218,8 +238,18 @@ export default function InstantOrderScreen() {
           toast.success(
             useCash
               ? t('ordering.order.confirmedCash', { id: orderRef(order) })
-              : t('ordering.order.placed', { id: orderRef(order) }),
+              : useManual
+                ? t('ordering.manual.placed', { id: orderRef(order) })
+                : t('ordering.order.placed', { id: orderRef(order) }),
           );
+
+          // bKash / Nagad: straight to WhatsApp with the order number filled
+          // in; the order screen keeps the number and a button for later.
+          if (useManual) {
+            await openWhatsApp(order.payment?.manual?.whatsapp_url);
+            goToOrder(order);
+            return;
+          }
 
           // `test` settles on the spot; a real gateway leaves a page to pay on.
           if (isPayable(order.payment)) {
@@ -464,10 +494,19 @@ export default function InstantOrderScreen() {
           <StepLabel n={needsPhone ? 3 : 2} label={t('ordering.order.howToPay')} />
           <CashOnDeliveryCheckbox
             checked={useCash}
-            onChange={setPayWithCash}
+            onChange={chooseCash}
             total={total}
             restricted={cashRestricted}
           />
+          {manualOffered ? (
+            <Checkbox
+              className="mt-2"
+              checked={useManual}
+              onChange={chooseManual}
+              label={t('ordering.manual.label', { method: manualLabel })}
+              description={t('ordering.manual.hint')}
+            />
+          ) : null}
         </View>
 
         {/* Total */}
@@ -520,7 +559,13 @@ export default function InstantOrderScreen() {
                 />
                 <SummaryRow
                   label={t('ordering.order.payingBy')}
-                  value={useCash ? t('ordering.paymentMethod.cash') : t('ordering.paymentMethod.card')}
+                  value={
+                    useCash
+                      ? t('ordering.paymentMethod.cash')
+                      : useManual
+                        ? manualLabel
+                        : t('ordering.paymentMethod.card')
+                  }
                 />
               </View>
 
@@ -559,7 +604,9 @@ export default function InstantOrderScreen() {
               ? t('ordering.order.signInToPlace')
               : useCash
                 ? t('ordering.order.placeCash', { amount: formatMoney(total) })
-                : t('ordering.order.place', { amount: formatMoney(total) })
+                : useManual
+                  ? t('ordering.manual.place', { amount: formatMoney(total) })
+                  : t('ordering.order.place', { amount: formatMoney(total) })
           }
           size="lg"
           loading={createOrder.isPending}

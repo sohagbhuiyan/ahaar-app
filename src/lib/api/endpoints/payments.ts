@@ -33,3 +33,26 @@ export async function getPayment(id: number | string): Promise<Payment> {
   const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/payments/${id}`);
   return normalizePayment(unwrap(data));
 }
+
+/**
+ * GET /payment-methods (public) — which ways to pay are offered right now.
+ * `card` is the default online gateway (send no `gateway`), `cash` is menu
+ * orders only, `manual` is "bKash / Nagad" arranged on WhatsApp.
+ */
+export interface PaymentMethods {
+  card: { enabled: boolean };
+  cash: { enabled: boolean; max_amount: string | null; subscriptions: boolean };
+  manual: {
+    enabled: boolean;
+    gateway: string;
+    label: string;
+    whatsapp_number: string | null;
+    subscriptions: boolean;
+  };
+  currency: string;
+}
+
+export async function getPaymentMethods(): Promise<PaymentMethods> {
+  const { data } = await apiClient.get<ApiEnvelope<PaymentMethods>>('/payment-methods');
+  return unwrap(data);
+}

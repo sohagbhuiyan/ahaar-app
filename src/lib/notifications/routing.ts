@@ -4,6 +4,8 @@
  *
  *   order.status    { order_id, status }     → order + list + tracking; tap → orders/[id]
  *   delivery.status { delivery_id, status }  → delivery + list + tracking; tap → deliveries/[id]
+ *   payment.expired { order_id | subscription_id } → unpaid bKash / Nagad cancelled; tap → order / plan
+ *   support.message { thread_id, status }    → my support conversations; tap → support/[id]
  *   chat.message    { order_id, message_id } → chat + tracking (badge); tap → orders/[id]/chat;
  *                                              no banner while that chat is on screen
  *
@@ -36,6 +38,17 @@ export function parsePushData(data: unknown): PushData | null {
   }
   if (d.type === 'delivery.status' && isId(d.delivery_id)) {
     return { type: 'delivery.status', delivery_id: String(d.delivery_id), status };
+  }
+  // An unpaid bKash / Nagad order or plan was cancelled: open what it was.
+  if (d.type === 'payment.expired') {
+    if (isId(d.subscription_id)) {
+      return { type: 'subscription.payment', subscription_id: String(d.subscription_id), status: 'expired' };
+    }
+    if (isId(d.order_id)) return { type: 'order.status', order_id: String(d.order_id), status: 'cancelled' };
+  }
+  // The team answered a support conversation: open it, never the order it is about.
+  if (d.type === 'support.message' && isId(d.thread_id)) {
+    return { type: 'support.message', thread_id: String(d.thread_id), status };
   }
   if (d.type === 'chat.message' && isId(d.order_id)) {
     return {
@@ -89,6 +102,9 @@ export function invalidateInbox(queryClient: QueryClient): void {
  */
 export function pushDataForNotification(notification: AppNotification): PushData | null {
   const status = notification.status ?? undefined;
+  if (notification.type === 'support.message' && notification.thread_id) {
+    return { type: 'support.message', thread_id: String(notification.thread_id), status };
+  }
   if (notification.type === 'delivery.status' && notification.delivery_id) {
     return { type: 'delivery.status', delivery_id: String(notification.delivery_id), status };
   }
@@ -109,6 +125,14 @@ export function invalidateForPush(queryClient: QueryClient, data: PushData): voi
     void queryClient.invalidateQueries({ queryKey: queryKeys.orders.tracking(data.order_id) });
     return;
   }
+  if (data.type === 'support.message') {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.support.all() });
+    return;
+  }
+  if (data.type === 'subscription.payment') {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
+    return;
+  }
   if (data.type === 'order.status') {
     void queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(data.order_id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.orders.list() });
@@ -124,12 +148,18 @@ export function invalidateForPush(queryClient: QueryClient, data: PushData): voi
 export type PushRoute =
   | { pathname: '/orders/[id]'; params: { id: string } }
   | { pathname: '/orders/[id]/chat'; params: { id: string } }
-  | { pathname: '/deliveries/[id]'; params: { id: string } };
+  | { pathname: '/deliveries/[id]'; params: { id: string } }
+  | { pathname: '/subscriptions/[id]'; params: { id: string } }
+  | { pathname: '/support/[id]'; params: { id: string } };
 
 export function routeForPush(data: PushData): PushRoute {
   switch (data.type) {
     case 'order.status':
       return { pathname: '/orders/[id]', params: { id: data.order_id } };
+    case 'subscription.payment':
+      return { pathname: '/subscriptions/[id]', params: { id: data.subscription_id } };
+    case 'support.message':
+      return { pathname: '/support/[id]', params: { id: data.thread_id } };
     case 'chat.message':
       return { pathname: '/orders/[id]/chat', params: { id: data.order_id } };
     default:

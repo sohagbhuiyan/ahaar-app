@@ -6,7 +6,7 @@
  * the screen a customer opens precisely to find out whether that has happened
  * yet. A cached "pending" would answer the question wrong.
  */
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import * as paymentsApi from '../../api/endpoints/payments';
 import type { Paginated } from '../../api/types/common';
@@ -31,5 +31,18 @@ export function usePayments() {
     staleTime: 15 * 1000,
     refetchOnMount: 'always',
     select: (data) => data.pages.flatMap((page) => page.data),
+  });
+}
+
+/**
+ * Which ways to pay are offered (card / cash / bKash-Nagad). Public, so it
+ * works before sign-in; five minutes fresh — it changes only when ops flip a
+ * switch on the server.
+ */
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: queryKeys.payments.methods(),
+    queryFn: paymentsApi.getPaymentMethods,
+    staleTime: 5 * 60 * 1000,
   });
 }

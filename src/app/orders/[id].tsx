@@ -9,6 +9,7 @@ import { toast } from 'sonner-native';
 import {
   DeliveryAddressBlock,
   FoodImage,
+  ManualPaymentCard,
   OfflineBanner,
   ScreenHeader,
   TrackingPanel,
@@ -334,6 +335,8 @@ export default function OrderDetailScreen() {
           </View>
         </Card>
 
+        <ManualPaymentCard payment={order.payment} className="mt-6" />
+
         <View className="mt-6 gap-3">
           {payable ? (
             <Button
@@ -351,6 +354,14 @@ export default function OrderDetailScreen() {
               onPress={() => refetch()}
             />
           ) : null}
+
+          {/* A support conversation about this order (or the open one gets the message). */}
+          <Button
+            testID="order-get-help"
+            label={t('support.getHelpOrder')}
+            variant="outline"
+            onPress={() => router.push({ pathname: '/support/new', params: { order: String(order.id) } })}
+          />
 
           {cancellable ? (
             <Button

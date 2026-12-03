@@ -175,6 +175,10 @@ function RootLayout() {
                   <Stack.Screen name="orders/[id]" />
                   {/* The chat with the rider of one instant order. */}
                   <Stack.Screen name="orders/[id]/chat" />
+                  {/* Help & support: my conversations with the team, a new request, one conversation. */}
+                  <Stack.Screen name="support" />
+                  <Stack.Screen name="support/new" />
+                  <Stack.Screen name="support/[id]" />
                   <Stack.Screen name="plan/[id]" />
                   <Stack.Screen name="food/[id]" />
                   <Stack.Screen name="packages" />

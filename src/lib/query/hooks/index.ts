@@ -90,7 +90,7 @@ export {
   type LocationSource,
   type SaveLocationResult,
 } from './useLocation';
-export { usePayments } from './usePayments';
+export { usePaymentMethods, usePayments } from './usePayments';
 export {
   useOrderTracking,
   useDeliveryTracking,
@@ -114,3 +114,9 @@ export {
 } from './useAuth';
 export { useCartPricing, useCheckoutCart, useCartSync, useCartSyncOnSignIn, syncCart, CART_KEY, CART_PRICING_KEY } from './useCart';
 export { useOrderingStatus, ORDERING_STATUS_KEY } from './useOrdering';
+export {
+  useSupportThreads,
+  useSupportConversation,
+  useOpenSupportThread,
+  useSupportReply,
+} from './useSupport';

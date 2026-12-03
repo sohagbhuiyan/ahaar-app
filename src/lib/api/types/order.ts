@@ -24,7 +24,23 @@ export type OrderType = 'extra' | 'guest' | 'instant';
  *
  * `test` only resolves in the API's local/testing environments.
  */
-export type PaymentGateway = 'test' | 'mollie' | 'stripe' | 'cash';
+export type PaymentGateway = 'test' | 'mollie' | 'stripe' | 'cash' | 'manual';
+
+/**
+ * bKash / Nagad (`manual`) while unpaid: who to WhatsApp and what to say.
+ * `amount` is the SAR string the API recorded; past `expires_at` an unpaid
+ * order is cancelled. Null on every other payment and once this one settles.
+ */
+export interface ManualPaymentInfo {
+  label: string;
+  reference: string;
+  amount: string;
+  currency: string;
+  whatsapp_number: string | null;
+  whatsapp_url: string | null;
+  message: string;
+  expires_at: string | null;
+}
 
 /**
  * The order's money/lifecycle field. `dispatched` is set when a rider picks an
@@ -73,6 +89,8 @@ export interface Payment {
   checkout_url: string | null;
   paid_at: string | null;
   created_at: string;
+  /** bKash / Nagad hand-off while unpaid (see `ManualPaymentInfo`). */
+  manual?: ManualPaymentInfo | null;
 }
 
 /**

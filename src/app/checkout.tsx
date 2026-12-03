@@ -15,6 +15,7 @@ import {
 } from '@/components/shared';
 import {
   Button,
+  Checkbox,
   Card,
   EmptyState,
   InlineError,
@@ -25,10 +26,11 @@ import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNoti
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import type { Subscription } from '@/lib/api/types/subscription';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
-import { isPayable, openCheckout } from '@/lib/payments';
+import { isPayable, MANUAL_GATEWAY, openCheckout, openWhatsApp } from '@/lib/payments';
 import {
   useAddresses,
   useCreateSubscription,
+  usePaymentMethods,
   useDeliverySlots,
   useIsSignedIn,
   usePlan,
@@ -80,6 +82,12 @@ export default function CheckoutScreen() {
   const [submitError, setSubmitError] = useState<unknown>(null);
   // A confirmed due puts the account on hold: the API refuses the purchase (403 dues_outstanding).
   const { data: profile, refetch: refetchProfile } = useProfile();
+  // bKash / Nagad (WhatsApp, confirmed by staff) instead of the card gateway.
+  const { data: paymentMethods } = usePaymentMethods();
+  const manualOffered = !!paymentMethods?.manual.enabled && paymentMethods.manual.subscriptions;
+  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
+  const [payManual, setPayManual] = useState(false);
+  const useManual = payManual && manualOffered;
   const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
 
@@ -151,6 +159,18 @@ export default function CheckoutScreen() {
 
   const createSubscription = useCreateSubscription({
     onSuccess: async (subscription: Subscription) => {
+      // bKash / Nagad: nothing is paid yet — WhatsApp first, then the
+      // subscription screen, which keeps the number and the order reference.
+      if (subscription.payment?.gateway === MANUAL_GATEWAY) {
+        toast.success(t('ordering.manual.subscriptionPlaced'));
+        await openWhatsApp(subscription.payment.manual?.whatsapp_url);
+        router.replace({
+          pathname: '/subscriptions/[id]',
+          params: { id: String(subscription.id) },
+        });
+        return;
+      }
+
       toast.success(t('ordering.checkout.success'));
 
       // Deliveries are generated when the payment settles, not here — so send
@@ -201,6 +221,7 @@ export default function CheckoutScreen() {
           address_id: effectiveAddressId,
           start_date: startDate,
           // No meal to send: the subscription covers every one the plan serves.
+          ...(useManual ? { gateway: MANUAL_GATEWAY as 'manual' } : {}),
         },
         idempotencyKey,
       },
@@ -308,6 +329,17 @@ export default function CheckoutScreen() {
             </View>
           </Card>
         </View>
+
+        {manualOffered ? (
+          <View className="mt-6 px-5">
+            <Checkbox
+              checked={useManual}
+              onChange={setPayManual}
+              label={t('ordering.manual.label', { method: manualLabel })}
+              description={t('ordering.manual.hintSubscription')}
+            />
+          </View>
+        ) : null}
 
         {/* What's included */}
         <View className="mt-6 px-5">

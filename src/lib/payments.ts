@@ -14,6 +14,7 @@
  * the sheet is dismissed, which is the cue to re-read the order and find out
  * what actually happened.
  */
+import { Linking } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import i18n from './i18n';
@@ -93,6 +94,7 @@ const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
 export function paymentStatusLabel(payment: Payment | null | undefined): string {
   if (!payment) return '';
   if (isAwaitingCash(payment)) return i18n.t('ordering.paymentStatus.payOnDelivery');
+  if (isAwaitingManual(payment)) return i18n.t('ordering.paymentStatus.awaitingManual');
   // Keys resolved at call time, so the label follows the app language.
   const key = PAYMENT_STATUS_LABEL[payment.status];
   return key
@@ -129,6 +131,7 @@ export function paymentStatusTone(
 export function paymentMethodLabel(payment: Payment | null | undefined): string {
   if (!payment) return '—';
   if (isCashOnDelivery(payment)) return i18n.t('ordering.paymentMethod.cash');
+  if (payment.gateway === MANUAL_GATEWAY) return i18n.t('ordering.paymentMethod.manual');
   return payment.gateway;
 }
 
@@ -148,4 +151,34 @@ export async function openCheckout(url: string): Promise<void> {
     dismissButtonStyle: 'close',
     enableBarCollapsing: true,
   });
+}
+
+/** The gateway name the API uses for bKash / Nagad (arranged on WhatsApp). */
+export const MANUAL_GATEWAY: PaymentGateway = 'manual';
+
+/**
+ * A bKash / Nagad payment still waiting for the money.
+ *
+ * Unlike cash, the order behind it is NOT confirmed yet: the kitchen starts
+ * only once staff have seen the payment. The customer's next step is the
+ * WhatsApp hand-off in `payment.manual`.
+ */
+export function isAwaitingManual(
+  payment: Payment | null | undefined,
+): payment is Payment & { manual: NonNullable<Payment['manual']> } {
+  return payment?.gateway === MANUAL_GATEWAY && payment.status === 'pending' && Boolean(payment.manual);
+}
+
+/**
+ * Open WhatsApp with the prefilled message. Resolves false when nothing could
+ * open it (no WhatsApp and no browser) — callers keep the number on screen.
+ */
+export async function openWhatsApp(url: string | null | undefined): Promise<boolean> {
+  if (!url) return false;
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
 }

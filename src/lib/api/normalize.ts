@@ -365,6 +365,7 @@ export function normalizePayment(raw: Raw): Payment {
     checkout_url: (raw.checkout_url as string | null) ?? null,
     paid_at: (raw.paid_at as string | null) ?? null,
     created_at: (raw.created_at as string) ?? '',
+    manual: (raw.manual as Payment['manual']) ?? null,
   };
 }
 

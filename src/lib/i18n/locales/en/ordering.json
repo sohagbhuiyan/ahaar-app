@@ -46,11 +46,13 @@
     "failed": "Payment failed",
     "refunded": "Refunded",
     "partially_refunded": "Partly refunded",
-    "payOnDelivery": "Pay on delivery"
+    "payOnDelivery": "Pay on delivery",
+    "awaitingManual": "Awaiting bKash / Nagad payment"
   },
   "paymentMethod": {
     "cash": "Cash on delivery",
-    "card": "Card"
+    "card": "Card",
+    "manual": "bKash / Nagad"
   },
   "slots": {
     "orderBy": "Order by {{time}}",
@@ -218,5 +220,21 @@
     "phoneInvalid": "Enter a valid phone number.",
     "goneOne": "{{name}} is no longer available. Remove it to place your order.",
     "goneMany": "{{names}} are no longer available. Remove them to place your order."
+  },
+  "manual": {
+    "label": "Pay with {{method}}",
+    "hint": "We'll open WhatsApp to arrange payment with our team. Your order goes to the kitchen once we receive it.",
+    "hintSubscription": "We'll open WhatsApp to arrange payment with our team. Your plan starts once we receive it.",
+    "place": "Place order · {{amount}} · pay on WhatsApp",
+    "placed": "Order {{id}} reserved — pay on WhatsApp to confirm it",
+    "subscriptionPlaced": "Subscription reserved — pay on WhatsApp to start it",
+    "title": "Pay with {{method}} on WhatsApp",
+    "explain": "Send us a WhatsApp message with your order number. Our team will tell you how to pay with {{method}}. As soon as we receive your payment, we confirm your order.",
+    "reference": "Order number",
+    "amount": "Amount",
+    "whatsapp": "WhatsApp",
+    "open": "Open WhatsApp",
+    "expires": "Not paid by {{time}}? The order is cancelled automatically.",
+    "noWhatsApp": "No WhatsApp on this phone? Message the number above from another phone and mention the order number. Long-press to copy."
   }
 }

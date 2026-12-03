@@ -58,6 +58,7 @@ import {
   useProfile,
   useUpdateDietaryPreferences,
   useUpdateProfile,
+  useSupportThreads,
 } from '@/lib/query/hooks';
 import { locationPickerHref } from '@/lib/location/picker';
 import { normalizePhone } from '@/lib/phone';
@@ -118,6 +119,8 @@ const ltr = (value: string) => `⁦${value}⁩`;
 export default function ProfileScreen() {
   const router = useRouter();
   const signedIn = useIsSignedIn();
+  // Conversations with a team reply not read yet: the Help & support badge.
+  const { data: support } = useSupportThreads();
   const promptLogin = useAuthPromptStore((s) => s.prompt);
   const { t } = useTranslation();
   // Rebuilt per language so validation messages follow a language switch.
@@ -341,6 +344,12 @@ export default function ProfileScreen() {
               label={t('profile.links.payments')}
               hint={t('profile.links.paymentsHint')}
               onPress={() => router.push('/payments')}
+            />
+            <LinkRow
+              label={t('support.title')}
+              hint={t('support.profileHint')}
+              badge={support?.unread_threads ?? 0}
+              onPress={() => router.push('/support')}
             />
           </View>
 
@@ -797,10 +806,13 @@ export default function ProfileScreen() {
 function LinkRow({
   label,
   hint,
+  badge = 0,
   onPress,
 }: {
   label: string;
   hint: string;
+  /** Unread count, shown as a pill before the chevron. */
+  badge?: number;
   onPress: () => void;
 }) {
   return (
@@ -813,6 +825,11 @@ function LinkRow({
         <Text className="text-sm font-semibold text-text-primary">{label}</Text>
         <Text className="mt-0.5 text-xs text-text-muted">{hint}</Text>
       </View>
+      {badge > 0 ? (
+        <View className="me-2 min-w-5 rounded-full bg-brand-500 px-1.5 py-0.5" testID="link-row-badge">
+          <Text className="text-center text-[10px] font-bold text-text-inverse">{badge > 99 ? '99+' : badge}</Text>
+        </View>
+      ) : null}
       <Text className="text-lg text-text-muted">›</Text>
     </Pressable>
   );

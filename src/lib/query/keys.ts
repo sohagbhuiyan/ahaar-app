@@ -156,12 +156,20 @@ export const queryKeys = {
     all: () => ['payments'] as const,
     list: () => ['payments', 'list'] as const,
     detail: (id: string | number) => ['payments', 'detail', String(id)] as const,
+    methods: () => ['payment-methods'] as const,
   },
 
   profile: {
     all: () => ['profile'] as const,
     me: () => ['profile', 'me'] as const,
     addresses: () => ['profile', 'addresses'] as const,
+  },
+
+  /** Conversations with the AHAAR team. Private: sign-out sweeps them. */
+  support: {
+    all: () => ['support'] as const,
+    list: () => ['support', 'list'] as const,
+    thread: (id: string | number) => ['support', 'thread', String(id)] as const,
   },
 
   /** Add-ons per delivery. Stubbed until the backend ships them. */
@@ -196,4 +204,5 @@ export const PRIVATE_QUERY_ROOTS: readonly (readonly string[])[] = [
   queryKeys.payments.all(),
   queryKeys.notifications.all(),
   queryKeys.addons.all(),
+  queryKeys.support.all(),
 ];

@@ -19,6 +19,7 @@ import * as plans from './plans';
 import * as profile from './profile';
 import * as quota from './quota';
 import * as subscriptions from './subscriptions';
+import * as support from './support';
 import * as swap from './swap';
 import * as tracking from './tracking';
 
@@ -38,6 +39,7 @@ export const api = {
   profile,
   quota,
   subscriptions,
+  support,
   swap,
   tracking,
 } as const;
@@ -58,6 +60,7 @@ export {
   profile,
   quota,
   subscriptions,
+  support,
   swap,
   tracking,
 };
