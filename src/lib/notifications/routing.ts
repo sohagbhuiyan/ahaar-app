@@ -8,6 +8,9 @@
  *   support.message { thread_id, status }    → my support conversations; tap → support/[id]
  *   chat.message    { order_id, message_id } → chat + tracking (badge); tap → orders/[id]/chat;
  *                                              no banner while that chat is on screen
+ *   subscription.renewal   { subscription_id, kind } → plans; tap → subscriptions/[id]/renew
+ *   subscription.renewed   { subscription_id, kind } → plans; tap → subscriptions/[id]
+ *   subscription.cancelled { subscription_id, kind } → plans; tap → subscriptions/[id]
  *
  * `status` is informational only and never changes the routing: for orders a
  * delivery_status or the kitchen's `preparing` / `ready_for_pickup`; for
@@ -45,6 +48,17 @@ export function parsePushData(data: unknown): PushData | null {
       return { type: 'subscription.payment', subscription_id: String(d.subscription_id), status: 'expired' };
     }
     if (isId(d.order_id)) return { type: 'order.status', order_id: String(d.order_id), status: 'cancelled' };
+  }
+  // A plan's lifetime: reminders / win-back open the renew screen, the rest the plan.
+  if (
+    (d.type === 'subscription.renewal' || d.type === 'subscription.renewed' || d.type === 'subscription.cancelled') &&
+    isId(d.subscription_id)
+  ) {
+    return {
+      type: d.type,
+      subscription_id: String(d.subscription_id),
+      kind: typeof d.kind === 'string' ? d.kind : undefined,
+    };
   }
   // The team answered a support conversation: open it, never the order it is about.
   if (d.type === 'support.message' && isId(d.thread_id)) {
@@ -105,6 +119,14 @@ export function pushDataForNotification(notification: AppNotification): PushData
   if (notification.type === 'support.message' && notification.thread_id) {
     return { type: 'support.message', thread_id: String(notification.thread_id), status };
   }
+  if (
+    (notification.type === 'subscription.renewal' ||
+      notification.type === 'subscription.renewed' ||
+      notification.type === 'subscription.cancelled') &&
+    notification.subscription_id
+  ) {
+    return { type: notification.type, subscription_id: String(notification.subscription_id), kind: status };
+  }
   if (notification.type === 'delivery.status' && notification.delivery_id) {
     return { type: 'delivery.status', delivery_id: String(notification.delivery_id), status };
   }
@@ -129,8 +151,15 @@ export function invalidateForPush(queryClient: QueryClient, data: PushData): voi
     void queryClient.invalidateQueries({ queryKey: queryKeys.support.all() });
     return;
   }
-  if (data.type === 'subscription.payment') {
+  if (
+    data.type === 'subscription.payment' ||
+    data.type === 'subscription.renewal' ||
+    data.type === 'subscription.renewed' ||
+    data.type === 'subscription.cancelled'
+  ) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
+    // A renewal that just started (or was cancelled) changes the days ahead.
+    if (data.type !== 'subscription.renewal') void queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
     return;
   }
   if (data.type === 'order.status') {
@@ -150,6 +179,7 @@ export type PushRoute =
   | { pathname: '/orders/[id]/chat'; params: { id: string } }
   | { pathname: '/deliveries/[id]'; params: { id: string } }
   | { pathname: '/subscriptions/[id]'; params: { id: string } }
+  | { pathname: '/subscriptions/[id]/renew'; params: { id: string } }
   | { pathname: '/support/[id]'; params: { id: string } };
 
 export function routeForPush(data: PushData): PushRoute {
@@ -157,7 +187,11 @@ export function routeForPush(data: PushData): PushRoute {
     case 'order.status':
       return { pathname: '/orders/[id]', params: { id: data.order_id } };
     case 'subscription.payment':
+    case 'subscription.renewed':
+    case 'subscription.cancelled':
       return { pathname: '/subscriptions/[id]', params: { id: data.subscription_id } };
+    case 'subscription.renewal':
+      return { pathname: '/subscriptions/[id]/renew', params: { id: data.subscription_id } };
     case 'support.message':
       return { pathname: '/support/[id]', params: { id: data.thread_id } };
     case 'chat.message':

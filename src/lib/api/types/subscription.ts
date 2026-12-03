@@ -8,8 +8,13 @@ import type { DeliveryAddress, DeliverySlot, Plan } from './catalog';
 import type { Payment } from './order';
 import type { SwapBlockedReason } from './swap';
 
+/**
+ * `scheduled`: a paid renewal waiting behind the cycle it continues (it
+ * starts the day after that one ends). `completed`: ran its full length.
+ */
 export type SubscriptionStatus =
   | 'pending'
+  | 'scheduled'
   | 'active'
   | 'paused'
   | 'completed'
@@ -47,6 +52,80 @@ export interface Subscription {
   cancelled_at: string | null;
   cancellation_reason: string | null;
   payment?: Payment;
+  /** The cycle this one renews (cycles are linked). */
+  renewed_from_id: number | null;
+  /** The queued or unpaid cycle after this one, if any. */
+  next_cycle: NextCycle | null;
+  /** Renew / restart availability; null while this cycle itself hasn't started. */
+  renewal: RenewalSummary | null;
+}
+
+/**
+ * Whether and from when a plan can be renewed (or restarted once it ended).
+ * Every date is the server's: the app shows them, never computes them.
+ */
+export interface RenewalSummary {
+  /** Running plan: the day the renew prompt opens (3 days before the end). Null once ended. */
+  opens_on: string | null;
+  /** First day the next cycle can start (all of its meals still open). */
+  proposed_start: string | null;
+  /** When that first meal closes: pay before this. ISO-8601 with offset. */
+  deadline_at: string | null;
+  can_renew: boolean;
+  /** not_started | never_started | renewal_exists | superseded | plan_unavailable */
+  blocked_reason: string | null;
+}
+
+/** The cycle after this one: queued (paid) or waiting for payment. */
+export interface NextCycle {
+  id: number;
+  order_number: string | null;
+  status: SubscriptionStatus;
+  plan: { id: number; name: string; duration_days: number } | null;
+  start_date: string;
+  end_date: string;
+  price_paid: number;
+  payment?: Payment;
+}
+
+/** One plan on sale, as the renew screen offers it. */
+export interface RenewalPlanOption {
+  id: number;
+  name: string;
+  duration_days: number;
+  price: number;
+  is_current: boolean;
+}
+
+/** GET /subscriptions/{id}/renewal — everything the renew screen needs. */
+export interface RenewalContext {
+  subscription_id: number;
+  can_renew: boolean;
+  blocked_reason: string | null;
+  /** The plan has ended (completed or cancelled): restarting, with a start date to pick. */
+  restart: boolean;
+  current_plan_id: number;
+  current_plan_available: boolean;
+  selected_plan_id: number | null;
+  price: number;
+  plans: RenewalPlanOption[];
+  address_id: number | null;
+  proposed_start: string | null;
+  proposed_end: string | null;
+  deadline_at: string | null;
+  opens_on: string | null;
+  /** A renewal already open (waiting for payment, queued or started). */
+  renewal: Subscription | null;
+}
+
+/** POST /subscriptions/{id}/renew */
+export interface RenewSubscriptionPayload {
+  plan_id?: number;
+  address_id?: number | null;
+  /** Restart only: a later first day than `proposed_start`. */
+  start_date?: string;
+  /** Omitted: the default card gateway (`test` during development). Never cash. */
+  gateway?: 'manual';
 }
 
 export type DeliveryStatus =

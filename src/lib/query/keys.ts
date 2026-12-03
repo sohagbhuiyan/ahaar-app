@@ -68,6 +68,9 @@ export const queryKeys = {
       ['subscription', 'detail', String(id)] as const,
     /** The single most relevant subscription, derived from the list. */
     current: () => ['subscription', 'current'] as const,
+    /** The renew / restart screen, priced for one plan (0 = the server's pick). */
+    renewal: (id: string | number, planId?: number) =>
+      ['subscription', 'renewal', String(id), planId ?? 0] as const,
   },
 
   /** Entitlement quota (per item, per week). Not kitchen capacity. */

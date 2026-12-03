@@ -14,12 +14,15 @@ import { apiClient, unwrap } from '../client';
 import {
   normalizePaginated,
   normalizeQuota,
+  normalizeRenewalContext,
   normalizeSubscription,
 } from '../normalize';
 import type { ApiEnvelope, PageParams, Paginated } from '../types/common';
 import type {
   CreateSubscriptionPayload,
   PauseSubscriptionPayload,
+  RenewalContext,
+  RenewSubscriptionPayload,
   Subscription,
   SubscriptionQuota,
 } from '../types/subscription';
@@ -148,5 +151,46 @@ export async function resumeSubscription(
   const { data } = await apiClient.delete<ApiEnvelope<Raw>>(
     `/subscriptions/${id}/pause/${date}`,
   );
+  return normalizeSubscription(unwrap(data));
+}
+
+// ── Renewal ("pay to continue") ─────────────────────────────────────────────
+
+/**
+ * GET /subscriptions/{id}/renewal — the renew (or restart) screen, pre-filled:
+ * plans on sale, address, start date and the deadline to pay by. `planId`
+ * re-prices and re-dates it for another plan.
+ */
+export async function getRenewal(
+  id: number | string,
+  planId?: number,
+): Promise<RenewalContext> {
+  const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/subscriptions/${id}/renewal`, {
+    params: planId ? { plan_id: planId } : undefined,
+  });
+  return normalizeRenewalContext(unwrap(data));
+}
+
+/**
+ * POST /subscriptions/{id}/renew → the next cycle: pending payment, or already
+ * queued / started when the card settled. Nested like `store`. The key makes a
+ * double tap or a retry the same renewal; a second renewal is refused with 409
+ * `renewal_exists` (see `renewalRefusal`).
+ */
+export async function renewSubscription(
+  id: number | string,
+  payload: RenewSubscriptionPayload,
+  idempotencyKey: string,
+): Promise<Subscription> {
+  const { data } = await apiClient.post<ApiEnvelope<Raw>>(`/subscriptions/${id}/renew`, payload, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+  const body = unwrap(data);
+  return normalizeSubscription((body.subscription as Raw | undefined) ?? body);
+}
+
+/** POST /subscriptions/{id}/withdraw — drop a renewal that isn't paid yet. */
+export async function withdrawRenewal(id: number | string): Promise<Subscription> {
+  const { data } = await apiClient.post<ApiEnvelope<Raw>>(`/subscriptions/${id}/withdraw`);
   return normalizeSubscription(unwrap(data));
 }

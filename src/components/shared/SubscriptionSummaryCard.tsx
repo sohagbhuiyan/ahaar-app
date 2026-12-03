@@ -13,6 +13,7 @@ interface Props {
 }
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
+  scheduled: 'brand',
   pending: 'warning',
   active: 'success',
   paused: 'warning',
@@ -22,6 +23,7 @@ const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
 
 /** Label keys, resolved at render so they follow the app language. */
 const STATUS_LABEL: Record<SubscriptionStatus, string> = {
+  scheduled: 'account.summary.upNext',
   pending: 'account.summary.awaitingPayment',
   active: 'common.status.active',
   paused: 'common.status.paused',

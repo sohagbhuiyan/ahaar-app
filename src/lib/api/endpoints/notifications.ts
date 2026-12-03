@@ -41,6 +41,7 @@ export function normalizeNotification(raw: Raw): AppNotification {
     body: str(raw.body),
     order_id: id(raw.order_id),
     delivery_id: id(raw.delivery_id),
+    subscription_id: id(raw.subscription_id),
     thread_id: id(raw.thread_id),
     run_id: id(raw.run_id),
     status: str(raw.status),

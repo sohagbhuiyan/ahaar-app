@@ -33,6 +33,9 @@ import type { Order, OrderItem, Payment } from './types/order';
 import type {
   Delivery,
   DeliveryItem,
+  NextCycle,
+  RenewalContext,
+  RenewalSummary,
   Subscription,
   SubscriptionQuota,
 } from './types/subscription';
@@ -479,6 +482,63 @@ export function normalizeSubscription(raw: Raw): Subscription {
     cancelled_at: (raw.cancelled_at as string | null) ?? null,
     cancellation_reason: (raw.cancellation_reason as string | null) ?? null,
     payment: payment ? normalizePayment(payment) : undefined,
+    renewed_from_id: (raw.renewed_from_id as number | null | undefined) ?? null,
+    next_cycle: raw.next_cycle ? normalizeNextCycle(raw.next_cycle as Raw) : null,
+    renewal: raw.renewal ? normalizeRenewalSummary(raw.renewal as Raw) : null,
+  };
+}
+
+export function normalizeRenewalSummary(raw: Raw): RenewalSummary {
+  return {
+    opens_on: (raw.opens_on as string | null) ?? null,
+    proposed_start: (raw.proposed_start as string | null) ?? null,
+    deadline_at: (raw.deadline_at as string | null) ?? null,
+    can_renew: raw.can_renew === true,
+    blocked_reason: (raw.blocked_reason as string | null) ?? null,
+  };
+}
+
+export function normalizeNextCycle(raw: Raw): NextCycle {
+  const plan = raw.plan as Raw | null | undefined;
+  const payment = raw.payment as Raw | null | undefined;
+  return {
+    id: raw.id as number,
+    order_number: (raw.order_number as string | null | undefined) ?? null,
+    status: raw.status as NextCycle['status'],
+    plan: plan
+      ? { id: plan.id as number, name: (plan.name as string) ?? '', duration_days: toNumber(plan.duration_days) }
+      : null,
+    start_date: (raw.start_date as string) ?? '',
+    end_date: (raw.end_date as string) ?? '',
+    price_paid: toNumber(raw.price_paid),
+    payment: payment ? normalizePayment(payment) : undefined,
+  };
+}
+
+export function normalizeRenewalContext(raw: Raw): RenewalContext {
+  const plans = (raw.plans as Raw[] | undefined) ?? [];
+  return {
+    subscription_id: raw.subscription_id as number,
+    can_renew: raw.can_renew === true,
+    blocked_reason: (raw.blocked_reason as string | null) ?? null,
+    restart: raw.restart === true,
+    current_plan_id: raw.current_plan_id as number,
+    current_plan_available: raw.current_plan_available !== false,
+    selected_plan_id: (raw.selected_plan_id as number | null) ?? null,
+    price: toNumber(raw.price),
+    plans: plans.map((p) => ({
+      id: p.id as number,
+      name: (p.name as string) ?? '',
+      duration_days: toNumber(p.duration_days),
+      price: toNumber(p.price),
+      is_current: p.is_current === true,
+    })),
+    address_id: (raw.address_id as number | null) ?? null,
+    proposed_start: (raw.proposed_start as string | null) ?? null,
+    proposed_end: (raw.proposed_end as string | null) ?? null,
+    deadline_at: (raw.deadline_at as string | null) ?? null,
+    opens_on: (raw.opens_on as string | null) ?? null,
+    renewal: raw.renewal ? normalizeSubscription(raw.renewal as Raw) : null,
   };
 }
 

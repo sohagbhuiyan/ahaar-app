@@ -161,5 +161,13 @@ export type PushData =
   | { type: 'chat.message'; order_id: string; message_id?: string }
   /** An unpaid bKash / Nagad plan was cancelled (`payment.expired` with a subscription). */
   | { type: 'subscription.payment'; subscription_id: string; status?: string }
+  /**
+   * A plan's lifetime (`PlanNotice`): `renewal` (ends in 3/1/0 days, or the
+   * win-back) opens the renew screen; `renewed` (paid, or start moved) and
+   * `cancelled` (by staff, or a renewal cancelled with its plan) open the plan.
+   */
+  | { type: 'subscription.renewal'; subscription_id: string; kind?: string }
+  | { type: 'subscription.renewed'; subscription_id: string; kind?: string }
+  | { type: 'subscription.cancelled'; subscription_id: string; kind?: string }
   /** The AHAAR team answered (or resolved) one of my support conversations. */
   | { type: 'support.message'; thread_id: string; status?: string };

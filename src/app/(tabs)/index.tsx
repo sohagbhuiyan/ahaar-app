@@ -27,6 +27,7 @@ import {
   PROMO_ASPECT,
   PromoCarousel,
   PromoCodeStrip,
+  RenewPromptCard,
   SubscriptionProgressCard,
   SubscriptionSummaryCard,
   TestimonialsSection,
@@ -472,6 +473,8 @@ export default function HomeScreen() {
               }
               onOpenToday={() => router.push('/deliveries')}
             />
+            {/* From 3 days before the end: one tap to keep the meals coming. */}
+            <RenewPromptCard subscription={runningSubscription} compact className="mt-3" />
           </Animated.View>
         ) : subscription?.status === 'pending' ? (
           // Awaiting payment: still worth surfacing, with the way to finish it.
@@ -484,6 +487,11 @@ export default function HomeScreen() {
                 onPress={() => router.push('/subscriptions')}
               />
             </SubscriptionSummaryCard>
+          </View>
+        ) : subscription && (subscription.status === 'completed' || subscription.status === 'cancelled') ? (
+          // Back from a trip: restart the last plan in one tap.
+          <View className="px-5">
+            <RenewPromptCard subscription={subscription} compact />
           </View>
         ) : null}
 

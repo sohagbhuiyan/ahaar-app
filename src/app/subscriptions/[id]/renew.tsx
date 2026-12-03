@@ -1,0 +1,357 @@
+import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { toast } from 'sonner-native';
+
+import {
+  AddressFormSheet,
+  AddressPicker,
+  DayStrip,
+  NextCycleCard,
+  OfflineBanner,
+  ScreenHeader,
+} from '@/components/shared';
+import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
+import { Button, Card, Checkbox, EmptyState, ErrorState, InlineError, Separator, Skeleton } from '@/components/ui';
+import { isApiError } from '@/lib/api/types/common';
+import type { NextCycle, Subscription } from '@/lib/api/types/subscription';
+import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
+import { useFormatters } from '@/lib/i18n/format';
+import { uuidV4 } from '@/lib/id';
+import { isPayable, MANUAL_GATEWAY, openCheckout, openWhatsApp } from '@/lib/payments';
+import { useAddresses, usePaymentMethods, useProfile, useRenewal, useRenewSubscription } from '@/lib/query/hooks';
+import { blockedKey, renewalRefusal } from '@/lib/renewal';
+import { cn, formatLongDate, formatMoney } from '@/lib/utils';
+
+/** How far ahead a restart's first day can be picked. */
+const RESTART_DAYS = 21;
+
+/**
+ * Renew a running plan, or restart one that ended (completed or cancelled).
+ *
+ * One tap with everything pre-filled from the plan: same plan, same address,
+ * the next cycle starting the day after this one ends. The customer may switch
+ * plan (length) or address; a restart also picks its first day. Every date and
+ * the pay-before deadline come from the server, which recomputes them for the
+ * chosen plan: nothing here is derived from the calendar.
+ *
+ * Paid like buying a plan: card (the default gateway) or bKash / Nagad over
+ * WhatsApp, never cash. A second renewal is refused by the server (409
+ * `renewal_exists`); the one already open is shown instead.
+ */
+export default function RenewPlanScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { formatDate } = useFormatters();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [planId, setPlanId] = useState<number | undefined>(undefined);
+  const { data: ctx, isLoading, isFetching, isError, error, refetch } = useRenewal(id, planId);
+  const renew = useRenewSubscription(id ?? '');
+  // One key per visit: a double tap or a retry is the same renewal and payment.
+  const [idempotencyKey] = useState(() => `renew-${id}-${uuidV4()}`);
+
+  const { data: addresses } = useAddresses();
+  const [addressId, setAddressId] = useState<number | null>(null);
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [chosenStart, setChosenStart] = useState<string | null>(null);
+  const [existing, setExisting] = useState<Subscription | null>(null);
+  const [submitError, setSubmitError] = useState<unknown>(null);
+
+  const { data: profile, refetch: refetchProfile } = useProfile();
+  const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
+  const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
+
+  const { data: paymentMethods } = usePaymentMethods();
+  const manualOffered = !!paymentMethods?.manual.enabled && paymentMethods.manual.subscriptions;
+  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
+  const [payManual, setPayManual] = useState(false);
+  const useManual = payManual && manualOffered;
+
+  if (isLoading) {
+    return (
+      <SafeAreaView className="flex-1 bg-surface">
+        <ScreenHeader title={t('account.renewal.title')} />
+        <View className="gap-3 p-5">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-40 w-full rounded-2xl" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (isError || !ctx) {
+    return (
+      <SafeAreaView className="flex-1 bg-surface">
+        <ScreenHeader title={t('account.renewal.title')} />
+        <ErrorState error={error} onRetry={refetch} className="flex-1 justify-center" />
+      </SafeAreaView>
+    );
+  }
+
+  const title = ctx.restart ? t('account.renewal.restartTitle') : t('account.renewal.title');
+  const toPlan = (subId: number) =>
+    router.replace({ pathname: '/subscriptions/[id]', params: { id: String(subId) } });
+
+  // Already renewed (or the double-renewal lock answered): show that one.
+  const open = existing ?? ctx.renewal;
+  if (open) {
+    return (
+      <SafeAreaView className="flex-1 bg-surface">
+        <ScreenHeader title={t('account.renewal.alreadyTitle')} />
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+          <NextCycleCard cycle={asNextCycle(open)} />
+          <Button label={t('account.renewal.toPlan')} variant="outline" onPress={() => toPlan(ctx.subscription_id)} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!ctx.can_renew) {
+    return (
+      <SafeAreaView className="flex-1 bg-surface">
+        <ScreenHeader title={title} />
+        <EmptyState
+          title={t(`account.renewal.blocked.${blockedKey(ctx.blocked_reason)}`)}
+          actionLabel={t('account.renewal.browsePlans')}
+          onAction={() => router.replace('/(tabs)/plans')}
+          className="flex-1 justify-center"
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const selected = ctx.plans.find((p) => p.id === ctx.selected_plan_id) ?? null;
+  const minStart = ctx.proposed_start ?? '';
+  // A restart may begin later than the server's earliest day, never earlier.
+  const startDate = ctx.restart && chosenStart && chosenStart >= minStart ? chosenStart : minStart;
+  const effectiveAddressId =
+    addressId ?? ctx.address_id ?? addresses?.find((a) => a.is_default)?.id ?? addresses?.[0]?.id ?? null;
+  const deadline = ctx.deadline_at
+    ? formatDate(ctx.deadline_at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    : null;
+  const blockedByDues = !!holdNotice || refusal?.kind === 'dues_outstanding';
+  const canSubmit = !!startDate && !!selected && !renew.isPending && !isFetching && !blockedByDues;
+
+  const submit = () => {
+    if (!canSubmit) return;
+    setSubmitError(null);
+    setRefusal(null);
+
+    renew.mutate(
+      {
+        payload: {
+          plan_id: ctx.selected_plan_id ?? undefined,
+          address_id: effectiveAddressId,
+          ...(ctx.restart && startDate !== minStart ? { start_date: startDate } : {}),
+          ...(useManual ? { gateway: MANUAL_GATEWAY as 'manual' } : {}),
+        },
+        idempotencyKey,
+      },
+      {
+        onSuccess: async (renewal) => {
+          // bKash / Nagad: nothing is paid yet — WhatsApp, then the plan,
+          // whose next-cycle card keeps the number and the reference.
+          if (renewal.payment?.gateway === MANUAL_GATEWAY) {
+            toast.success(t('account.renewal.placedManual'));
+            await openWhatsApp(renewal.payment.manual?.whatsapp_url);
+            toPlan(ctx.subscription_id);
+            return;
+          }
+          if (isPayable(renewal.payment)) {
+            await openCheckout(renewal.payment.checkout_url);
+          } else {
+            toast.success(
+              ctx.restart
+                ? t('account.renewal.restarted')
+                : t('account.renewal.renewed', { date: formatLongDate(renewal.start_date) }),
+            );
+          }
+          // A restart is its own plan from now on; a renewal shows on this one.
+          toPlan(ctx.restart && renewal.status === 'active' ? renewal.id : ctx.subscription_id);
+        },
+        onError: (e) => {
+          const dues = duesRefusal(e);
+          if (dues) {
+            setRefusal(dues);
+            void refetchProfile();
+            toast.error(dues.message ?? t('account.renewal.failed'));
+            return;
+          }
+          const r = renewalRefusal(e);
+          if (r.code === 'renewal_exists' && r.renewal) {
+            setExisting(r.renewal);
+            return;
+          }
+          setSubmitError(e);
+          toast.error(isApiError(e) ? e.message : t('account.renewal.failed'));
+        },
+      },
+    );
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-surface">
+      <ScreenHeader title={title} variant="close" />
+      <OfflineBanner />
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingVertical: 20, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text className="mb-4 px-5 text-sm text-text-secondary">
+          {ctx.restart ? t('account.renewal.restartIntro') : t('account.renewal.intro')}
+        </Text>
+
+        {submitError ? <InlineError error={submitError} className="mx-5 mb-4" /> : null}
+        {refusal ? (
+          <DuesRefusalCard refusal={refusal} className="mx-5 mb-4" />
+        ) : holdNotice ? (
+          <AccountNoticeCard notice={holdNotice} className="mx-5 mb-4" />
+        ) : null}
+
+        {/* 1 — Plan (and so length): the same one pre-selected. */}
+        <View className="px-5">
+          <Text className="mb-1 text-sm font-bold text-text-primary">{t('account.renewal.plan')}</Text>
+          {!ctx.current_plan_available ? (
+            <Text className="mb-2 text-xs text-warning">{t('account.renewal.planGone')}</Text>
+          ) : null}
+          <View className="gap-2" accessibilityRole="radiogroup">
+            {ctx.plans.map((p) => {
+              const on = p.id === ctx.selected_plan_id;
+              return (
+                <Pressable
+                  key={p.id}
+                  testID={`renew-plan-${p.id}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => setPlanId(p.id)}
+                  className={cn(
+                    'flex-row items-center justify-between rounded-2xl border-2 px-4 py-3',
+                    on ? 'border-brand-500 bg-brand-50' : 'border-border bg-surface',
+                  )}
+                >
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-text-primary">{p.name}</Text>
+                    <Text className="text-xs text-text-secondary">
+                      {t('common.units.day', { count: p.duration_days })}
+                      {p.is_current ? ` · ${t('account.renewal.samePlan')}` : ''}
+                    </Text>
+                  </View>
+                  <Text className="text-sm font-bold text-brand-700">{formatMoney(p.price)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 2 — When: fixed for a renewal, a choice for a restart. */}
+        <View className="mt-6">
+          <Text className="mb-1 px-5 text-sm font-bold text-text-primary">{t('account.renewal.start')}</Text>
+          {ctx.restart ? (
+            <>
+              <Text className="mb-3 px-5 text-xs text-text-muted">{t('account.renewal.restartStartHint')}</Text>
+              <DayStrip value={startDate} onChange={setChosenStart} from={minStart} days={RESTART_DAYS} />
+            </>
+          ) : (
+            <Text testID="renew-start" className="px-5 text-sm text-text-primary">
+              {t('account.renewal.startsOn', {
+                start: formatLongDate(minStart),
+                end: ctx.proposed_end ? formatLongDate(ctx.proposed_end) : '—',
+              })}
+            </Text>
+          )}
+          {deadline && startDate === minStart ? (
+            <View testID="renew-deadline" className="mx-5 mt-3 rounded-2xl bg-warning-soft px-4 py-3">
+              <Text className="text-xs text-warning">{t('account.renewal.deadline', { deadline })}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* 3 — Address */}
+        <View className="mt-6 px-5">
+          <Text className="mb-3 text-sm font-bold text-text-primary">{t('ordering.deliveryAddress')}</Text>
+          <AddressPicker
+            addresses={addresses ?? []}
+            value={effectiveAddressId}
+            onChange={setAddressId}
+            onAdd={() => setAddressFormOpen(true)}
+          />
+        </View>
+
+        {/* 4 — Payment: card by default; bKash / Nagad when offered. */}
+        {manualOffered ? (
+          <View className="mt-6 px-5">
+            <Checkbox
+              checked={useManual}
+              onChange={setPayManual}
+              label={t('ordering.manual.label', { method: manualLabel })}
+              description={t('account.renewal.manualHint')}
+            />
+          </View>
+        ) : null}
+
+        {/* Summary */}
+        <View className="mt-6 px-5">
+          <Card>
+            <View className="p-5">
+              <Text className="text-base font-bold text-text-primary">{t('account.renewal.summary')}</Text>
+              <Text className="mt-1 text-xs text-text-secondary">
+                {selected
+                  ? t('account.renewal.summaryDates', {
+                      start: formatLongDate(startDate),
+                      days: t('common.units.day', { count: selected.duration_days }),
+                    })
+                  : '—'}
+              </Text>
+              <Separator className="my-4" />
+              <View className="flex-row items-center justify-between">
+                <Text className="text-base font-bold text-text-primary">{t('ordering.total')}</Text>
+                <Text className="text-xl font-bold text-brand-500">{formatMoney(ctx.price)}</Text>
+              </View>
+            </View>
+          </Card>
+        </View>
+      </ScrollView>
+
+      <View className="border-t border-border px-5 pb-6 pt-4">
+        <Button
+          testID="renew-submit"
+          label={
+            ctx.restart
+              ? t('account.renewal.restartFor', { amount: formatMoney(ctx.price) })
+              : t('account.renewal.renewFor', { amount: formatMoney(ctx.price) })
+          }
+          size="lg"
+          loading={renew.isPending}
+          disabled={!canSubmit}
+          onPress={submit}
+        />
+      </View>
+
+      <AddressFormSheet
+        open={addressFormOpen}
+        onClose={() => setAddressFormOpen(false)}
+        onSaved={(saved) => setAddressId(saved.id)}
+      />
+    </SafeAreaView>
+  );
+}
+
+/** An open renewal as the next-cycle card shows it. */
+function asNextCycle(s: Subscription): NextCycle {
+  return {
+    id: s.id,
+    order_number: s.order_number,
+    status: s.status,
+    plan: s.plan ? { id: s.plan.id, name: s.plan.name, duration_days: s.plan.duration_days } : null,
+    start_date: s.start_date,
+    end_date: s.end_date,
+    price_paid: s.price_paid,
+    payment: s.payment,
+  };
+}

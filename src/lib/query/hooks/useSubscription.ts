@@ -13,6 +13,7 @@ import * as subscriptionsApi from '../../api/endpoints/subscriptions';
 import type {
   CreateSubscriptionPayload,
   PauseSubscriptionPayload,
+  RenewSubscriptionPayload,
   Subscription,
 } from '../../api/types/subscription';
 import { useCartStore } from '../../store/useCartStore';
@@ -51,12 +52,15 @@ export function useSubscription(id: string | number | undefined) {
 }
 
 /** Ranked by how much the customer is likely to care about it right now. */
+// A queued renewal (`scheduled`) never outranks the cycle it continues: that
+// one carries it as `next_cycle`.
 const STATUS_PRIORITY: Record<Subscription['status'], number> = {
   active: 0,
   paused: 1,
   pending: 2,
-  completed: 3,
-  cancelled: 4,
+  scheduled: 3,
+  completed: 4,
+  cancelled: 5,
 };
 
 /**
@@ -157,5 +161,48 @@ function invalidateSubscriptionTree(
   queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
   queryClient.invalidateQueries({
     queryKey: queryKeys.quota.bySubscription(subscriptionId),
+  });
+}
+
+/**
+ * The renew / restart screen for one plan. `planId` re-prices it for another
+ * plan on sale; the previous answer stays on screen while that loads.
+ */
+export function useRenewal(id: string | number | undefined, planId?: number) {
+  const signedIn = useIsSignedIn();
+
+  return useQuery({
+    queryKey: queryKeys.subscription.renewal(id ?? '', planId),
+    queryFn: () => subscriptionsApi.getRenewal(id!, planId),
+    enabled: signedIn && id !== undefined && id !== '',
+    placeholderData: (previous) => previous,
+  });
+}
+
+/**
+ * Renew (or restart). One key per screen visit, so a double tap or a retry
+ * after a dropped response is the same renewal and the same payment.
+ */
+export function useRenewSubscription(subscriptionId: string | number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ payload, idempotencyKey }: { payload: RenewSubscriptionPayload; idempotencyKey: string }) =>
+      subscriptionsApi.renewSubscription(subscriptionId, payload, idempotencyKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
+      // A card renewal of an ended plan starts at once: new days to show.
+      queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
+    },
+  });
+}
+
+/** Withdraw a renewal that isn't paid yet. */
+export function useWithdrawRenewal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (renewalId: number) => subscriptionsApi.withdrawRenewal(renewalId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() }),
   });
 }

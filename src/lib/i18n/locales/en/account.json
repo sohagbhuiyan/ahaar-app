@@ -151,7 +151,8 @@
   "summary": {
     "awaitingPayment": "Awaiting payment",
     "finished": "Finished",
-    "extended": "Extended past {{date}} to make up paused days."
+    "extended": "Extended past {{date}} to make up paused days.",
+    "upNext": "Up next"
   },
   "scheduleDay": {
     "nothingScheduled": "Nothing scheduled.",
@@ -177,5 +178,56 @@
     "pickHint": "Pick the meal to trade with. {{name}} moves there, and its dish comes here.",
     "tradeA11y": "Trade for {{name}} on {{date}}",
     "cantTradeWith": "Can't trade with"
+  },
+  "renewal": {
+    "title": "Renew your plan",
+    "restartTitle": "Restart your plan",
+    "alreadyTitle": "You've already renewed",
+    "toPlan": "Back to my plan",
+    "intro": "Everything is filled in from your current plan. Change anything you like, then pay to continue without a gap.",
+    "restartIntro": "Same meals and address as before. Pick the day you want it to start again.",
+    "plan": "Plan & length",
+    "planGone": "Your previous plan is no longer offered, so we picked the closest one.",
+    "samePlan": "your current plan",
+    "start": "Start date",
+    "startsOn": "Starts {{start}}, the day after your current plan ends, and runs through {{end}}.",
+    "restartStartHint": "The earliest day we can still cook for is selected. You can choose a later day.",
+    "deadline": "Renew and pay before {{deadline}} to keep this start date. After that it starts a day later, with the same number of days.",
+    "manualHint": "Send the payment on WhatsApp. If it arrives after the deadline, your plan starts a day later.",
+    "summary": "Next cycle",
+    "summaryDates": "From {{start}} · {{days}}",
+    "renewFor": "Renew for {{amount}}",
+    "restartFor": "Restart for {{amount}}",
+    "renewed": "Renewed! Your next cycle starts {{date}}.",
+    "restarted": "Your plan is back on.",
+    "failed": "Something went wrong. Please try again.",
+    "placedManual": "Renewal placed. Send the payment on WhatsApp.",
+    "browsePlans": "Browse plans",
+    "blocked": {
+      "not_started": "This plan hasn't started yet, so it can't be renewed.",
+      "never_started": "This plan never started. Choose a plan to buy instead.",
+      "superseded": "You already have a newer plan.",
+      "plan_unavailable": "None of our plans are on sale right now. Please check back soon.",
+      "other": "This plan can't be renewed right now."
+    },
+    "nextCycle": "Next cycle",
+    "nextQueued": "Paid. Starts {{start}} and runs through {{end}}.",
+    "nextUnpaid": "Waiting for payment. Starts {{start}} once paid.",
+    "price": "Price: {{amount}}",
+    "withdraw": "Withdraw this renewal",
+    "withdrawn": "Renewal withdrawn.",
+    "pauseMoves": "Skipping a day of your current plan moves this start by a day.",
+    "promptTitle": "Your plan ends {{date}}",
+    "promptBody": "Renew now so your meals continue from {{start}}.",
+    "promptRestartTitle": "Want your meals back?",
+    "promptRestartBody": "Restart with the same plan and address, from any day you choose.",
+    "renewCta": "Renew my plan",
+    "restartCta": "Restart my plan",
+    "continues": "Continues your previous plan ›",
+    "reasons": {
+      "renewed_plan_cancelled": "Cancelled together with the plan it continued.",
+      "renewal_withdrawn": "You withdrew this renewal before paying.",
+      "renewal_replaced": "Replaced by a newer renewal."
+    }
   }
 }

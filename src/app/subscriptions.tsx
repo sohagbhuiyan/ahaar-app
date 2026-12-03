@@ -21,6 +21,7 @@ import { formatMoney, formatShortDate } from '@/lib/utils';
 import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
+  scheduled: 'brand',
   active: 'success',
   paused: 'warning',
   pending: 'warning',

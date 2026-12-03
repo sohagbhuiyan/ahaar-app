@@ -8,8 +8,10 @@ import { toast } from 'sonner-native';
 import {
   DeliveryAddressBlock,
   ManualPaymentCard,
+  NextCycleCard,
   OfflineBanner,
   QuotaMeterList,
+  RenewPromptCard,
   ScreenHeader,
 } from '@/components/shared';
 import {
@@ -39,12 +41,16 @@ import { formatLongDate, formatMoney, formatShortDate, todayISO } from '@/lib/ut
 import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
+  scheduled: 'brand',
   active: 'success',
   paused: 'warning',
   pending: 'warning',
   completed: 'muted',
   cancelled: 'danger',
 };
+
+/** Cancel reasons the renewal flow sets, shown as sentences. */
+const RENEWAL_REASONS = new Set(['renewed_plan_cancelled', 'renewal_withdrawn', 'renewal_replaced']);
 
 /**
  * One subscription order, in full.
@@ -160,6 +166,24 @@ export default function SubscriptionDetailScreen() {
         {/* Nothing is generated until the payment settles, so an unpaid
             subscription looks identical to a broken one unless we say so. */}
         <ManualPaymentCard payment={subscription.payment} className="mb-4" />
+
+        {/* Renew from 3 days before the end, restart once ended; then the
+            queued (or unpaid) next cycle. */}
+        <RenewPromptCard subscription={subscription} className="mb-4" />
+        {subscription.next_cycle ? (
+          <NextCycleCard cycle={subscription.next_cycle} className="mb-4" />
+        ) : null}
+        {subscription.renewed_from_id ? (
+          <Pressable
+            testID="renewed-from"
+            className="mb-4"
+            onPress={() =>
+              router.push({ pathname: '/subscriptions/[id]', params: { id: String(subscription.renewed_from_id) } })
+            }
+          >
+            <Text className="text-xs text-brand-700">{t('account.renewal.continues')}</Text>
+          </Pressable>
+        ) : null}
 
         {awaitingPayment ? (
           <Card className="mb-4 border-warning">
@@ -281,7 +305,9 @@ export default function SubscriptionDetailScreen() {
             {subscription.status === 'cancelled' && subscription.cancellation_reason ? (
               <View className="mt-3 rounded-2xl bg-danger-soft px-4 py-3">
                 <Text className="text-xs text-danger">
-                  {subscription.cancellation_reason}
+                  {RENEWAL_REASONS.has(subscription.cancellation_reason)
+                    ? t(`account.renewal.reasons.${subscription.cancellation_reason}`)
+                    : subscription.cancellation_reason}
                 </Text>
               </View>
             ) : null}

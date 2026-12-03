@@ -17,6 +17,8 @@ export interface AppNotification {
   order_id: number | null;
   delivery_id: number | null;
   run_id: number | null;
+  /** The plan a `subscription.*` row opens (renew screen for `subscription.renewal`). */
+  subscription_id?: number | null;
   /** The support conversation a `support.message` row opens. */
   thread_id?: number | null;
   /** The push's `status` (or `reason`). */
