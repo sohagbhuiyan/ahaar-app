@@ -68,3 +68,13 @@ export async function retryPayment(id: number | string): Promise<Payment> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(`/payments/${id}/retry`);
   return normalizePayment(unwrap(data));
 }
+
+/**
+ * POST /payments/{id}/pay-link — a short-lived link to the hosted card page. The
+ * in-app browser has no website session, so the link carries a ticket instead; it
+ * is good for one payment for 15 minutes.
+ */
+export async function createPayLink(id: number | string): Promise<string> {
+  const { data } = await apiClient.post<ApiEnvelope<{ url: string }>>(`/payments/${id}/pay-link`);
+  return unwrap(data).url;
+}

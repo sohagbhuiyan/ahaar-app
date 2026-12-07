@@ -21,6 +21,7 @@ import i18n from './i18n';
 
 import { colors } from './theme';
 import { formatMoney } from './utils';
+import { createPayLink } from './api/endpoints/payments';
 import type { PaymentMethods } from './api/endpoints/payments';
 import type { Payment, PaymentGateway, PaymentStatus } from './api/types/order';
 
@@ -413,7 +414,41 @@ export function destinationForPayment(
  * without returning. A `null` is not a failure: the caller refetches the
  * order, and the server stays the only source of the outcome.
  */
-export async function openCheckout(url: string): Promise<number | null> {
+/**
+ * The payment id inside a hosted card page URL (`…/payments/pay?payment=<id>`), or null.
+ * Parsed by hand: React Native URL parsing is not relied on for this.
+ */
+export function paymentIdFromCheckout(url: string | null | undefined): number | null {
+  if (!url) return null;
+  const queryAt = url.indexOf("?");
+  if (queryAt < 0) return null;
+  for (const pair of url.slice(queryAt + 1).split("&")) {
+    const [key, value = ""] = pair.split("=");
+    if (key === 'payment' && /^\d+$/.test(value)) {
+      const id = Number(value);
+      return id > 0 ? id : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Open the hosted card page for a payment and resolve with the payment id the
+ * return landed on, or null when the customer closed the sheet or the page could
+ * not be opened. Asks the API for a pay link first, so the browser gets a ticket
+ * rather than needing a website session.
+ */
+export async function openCheckout(checkoutUrl: string): Promise<number | null> {
+  const paymentId = paymentIdFromCheckout(checkoutUrl);
+  if (paymentId === null) return null;
+
+  let url: string;
+  try {
+    url = await createPayLink(paymentId);
+  } catch {
+    return null;
+  }
+
   const result = await WebBrowser.openAuthSessionAsync(url, PAYMENT_RETURN_URL, {
     // Match the app chrome so the hand-off doesn't look like leaving Ahaar.
     toolbarColor: colors.surface.DEFAULT,

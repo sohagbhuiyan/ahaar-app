@@ -1,4 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
+import { createPayLink as createPayLinkMock } from '@/lib/api/endpoints/payments';
 
 import type { PaymentMethods } from '@/lib/api/endpoints/payments';
 import {
@@ -16,6 +17,11 @@ import {
   parsePaymentReturn,
   type PaymentOption,
 } from '@/lib/payments';
+
+jest.mock('@/lib/api/endpoints/payments', () => ({
+  ...jest.requireActual('@/lib/api/endpoints/payments'),
+  createPayLink: jest.fn(),
+}));
 
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(),
@@ -286,30 +292,39 @@ describe('checkoutGateway', () => {
 
 describe('openCheckout', () => {
   const open = WebBrowser.openAuthSessionAsync as jest.Mock;
+  const createPayLink = createPayLinkMock as jest.Mock;
+  const CHECKOUT = 'https://www.ahaar.store/payments/pay?payment=77';
+  const TICKETED = 'https://www.ahaar.store/payments/pay?payment=77&ticket=t1';
 
-  beforeEach(() => open.mockReset());
+  beforeEach(() => {
+    open.mockReset();
+    createPayLink.mockReset();
+    createPayLink.mockResolvedValue(TICKETED);
+  });
 
-  it('opens the hosted page against the app return link', async () => {
+  it('asks the API for a pay link, then opens it against the app return link', async () => {
     open.mockResolvedValue({ type: 'cancel' });
-    await openCheckout('https://checkout.example/abc');
-    expect(open).toHaveBeenCalledWith(
-      'https://checkout.example/abc',
-      'ahaarapp://payment-result',
-      expect.any(Object),
-    );
+    await openCheckout(CHECKOUT);
+    expect(createPayLink).toHaveBeenCalledWith(77);
+    expect(open).toHaveBeenCalledWith(TICKETED, 'ahaarapp://payment-result', expect.any(Object));
   });
 
   it('resolves with the payment id when the browser returns to the app', async () => {
     open.mockResolvedValue({ type: 'success', url: 'ahaarapp://payment-result?payment=77' });
-    await expect(openCheckout('https://checkout.example/abc')).resolves.toBe(77);
+    await expect(openCheckout(CHECKOUT)).resolves.toBe(77);
   });
 
   it('resolves null when the customer closed the page without returning', async () => {
     open.mockResolvedValue({ type: 'dismiss' });
-    await expect(openCheckout('https://checkout.example/abc')).resolves.toBeNull();
+    await expect(openCheckout(CHECKOUT)).resolves.toBeNull();
+  });
+
+  it('opens nothing when the pay link cannot be issued', async () => {
+    createPayLink.mockRejectedValue(new Error('not payable'));
+    await expect(openCheckout(CHECKOUT)).resolves.toBeNull();
+    expect(open).not.toHaveBeenCalled();
   });
 });
-
 
 describe('cartLinesForOrder', () => {
   it('keeps dishes and bundles with their quantities and counts lines it cannot re-order', () => {
