@@ -238,7 +238,9 @@ export function useCheckoutCart() {
   return useMutation({
     mutationFn: ({ payload, idempotencyKey }: { payload: CheckoutCartPayload; idempotencyKey: string }) =>
       api.cart.checkoutCart(payload, idempotencyKey),
-    onSuccess: () => {
+    onSuccess: (placed) => {
+      // Card: nothing is ordered yet and the cart stays until the payment is confirmed.
+      if (placed.kind !== 'order') return;
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
       // The server emptied the cart; the screen clears the basket itself.
       ++generation;

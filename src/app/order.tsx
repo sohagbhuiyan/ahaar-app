@@ -35,7 +35,6 @@ import {
   checkoutGateway,
   effectiveMethod,
   isCashAllowedForAmount,
-  isPayable,
   openWhatsApp,
   paymentOptions,
   paymentResultHref,
@@ -217,7 +216,20 @@ export default function InstantOrderScreen() {
         idempotencyKey: attemptKey.current,
       },
       {
-        onSuccess: async (order) => {
+        onSuccess: async (placed) => {
+          // Card: no order exists until the payment is confirmed. Open the gateway now;
+          // the basket stays until the customer has come back paying. Cancelling there
+          // keeps the basket, and pressing again reuses the same attempt key.
+          if (placed.kind === 'checkout') {
+            const paymentId = await openCheckout(placed.checkoutUrl);
+            if (paymentId === null) return;
+            clearBasket();
+            attemptKey.current = newAttemptKey();
+            router.replace(paymentResultHref(paymentId));
+            return;
+          }
+          const order = placed.order;
+
           // The server now owns this order; a lingering basket would let the
           // customer submit the same thing again.
           clearBasket();
@@ -241,14 +253,6 @@ export default function InstantOrderScreen() {
             return;
           }
 
-          // Card leaves a hosted page to pay on; the return lands on the result.
-          if (isPayable(order.payment)) {
-            const paymentId = await openCheckout(order.payment.checkout_url);
-            if (paymentId !== null) {
-              router.replace(paymentResultHref(paymentId));
-              return;
-            }
-          }
           goToOrder(order);
         },
         onError: (error) => {

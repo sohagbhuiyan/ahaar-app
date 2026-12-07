@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query';
 
 import * as ordersApi from '../../api/endpoints/orders';
+import type { Placement } from '../../api/placement';
 import type {
   CreateExtraOrderPayload,
   CreateGuestOrderPayload,
@@ -109,7 +110,7 @@ export function useOrder(id: string | number | undefined) {
 }
 
 /** Extras attach to an existing delivery and must beat its cutoff. */
-export function useCreateExtraOrder(options?: { onSuccess?: (order: Order) => void }) {
+export function useCreateExtraOrder(options?: { onSuccess?: (placed: Placement) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -121,20 +122,23 @@ export function useCreateExtraOrder(options?: { onSuccess?: (order: Order) => vo
       idempotencyKey?: string;
     }) => ordersApi.createExtraOrder(payload, idempotencyKey),
 
-    onSuccess: (order) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
-      if (order.daily_delivery_id) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.menu.detail(order.daily_delivery_id),
-        });
+    onSuccess: (placed) => {
+      if (placed.kind === 'order') {
+        const order = placed.order;
+        queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
+        if (order.daily_delivery_id) {
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.menu.detail(order.daily_delivery_id),
+          });
+        }
       }
-      options?.onSuccess?.(order);
+      options?.onSuccess?.(placed);
     },
   });
 }
 
 /** Guest portions mirror the delivery's own items, ×`guests_count` (1-10). */
-export function useCreateGuestOrder(options?: { onSuccess?: (order: Order) => void }) {
+export function useCreateGuestOrder(options?: { onSuccess?: (placed: Placement) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -146,14 +150,17 @@ export function useCreateGuestOrder(options?: { onSuccess?: (order: Order) => vo
       idempotencyKey?: string;
     }) => ordersApi.createGuestOrder(payload, idempotencyKey),
 
-    onSuccess: (order) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
-      if (order.daily_delivery_id) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.menu.detail(order.daily_delivery_id),
-        });
+    onSuccess: (placed) => {
+      if (placed.kind === 'order') {
+        const order = placed.order;
+        queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
+        if (order.daily_delivery_id) {
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.menu.detail(order.daily_delivery_id),
+          });
+        }
       }
-      options?.onSuccess?.(order);
+      options?.onSuccess?.(placed);
     },
   });
 }
@@ -164,7 +171,7 @@ export function useCreateGuestOrder(options?: { onSuccess?: (order: Order) => vo
  * This is the out-of-subscription path: anyone can order for a date and slot
  * whose cutoff hasn't passed, whether or not they have a plan.
  */
-export function useCreateInstantOrder(options?: { onSuccess?: (order: Order) => void }) {
+export function useCreateInstantOrder(options?: { onSuccess?: (placed: Placement) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -176,9 +183,9 @@ export function useCreateInstantOrder(options?: { onSuccess?: (order: Order) => 
       idempotencyKey?: string;
     }) => ordersApi.createInstantOrder(payload, idempotencyKey),
 
-    onSuccess: (order) => {
+    onSuccess: (placed) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
-      options?.onSuccess?.(order);
+      options?.onSuccess?.(placed);
     },
   });
 }

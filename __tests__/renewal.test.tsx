@@ -211,11 +211,9 @@ describe('renew screen', () => {
       </QueryClientProvider>,
     );
 
-  it('renews pre-filled by card, hands over to checkout and lands on the plan', async () => {
+  it('renews pre-filled by card, hands over to checkout, and stays on the renew screen if backed out', async () => {
     mockGetRenewal.mockResolvedValue(ctx());
-    mockRenew.mockResolvedValue(
-      sub({ payment: { id: 3, amount: '49.95', currency: 'SAR', status: 'pending', gateway: 'stripe', checkout_url: 'https://pay.test/3' } }),
-    );
+    mockRenew.mockResolvedValue({ kind: 'checkout', checkoutUrl: 'https://pay.test/3' });
     await show();
 
     expect(await screen.findByTestId('renew-start')).toBeTruthy();
@@ -228,7 +226,8 @@ describe('renew screen', () => {
     expect(payload).toEqual({ plan_id: 1, address_id: 5, gateway: 'moyasar' });
     expect(key).toMatch(/^renew-10-/);
     await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('https://pay.test/3'));
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/subscriptions/[id]', params: { id: '10' } });
+    // Backed out at the gateway: nothing was bought, so the customer stays to try again.
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('re-prices for another plan length', async () => {
@@ -242,7 +241,7 @@ describe('renew screen', () => {
     mockManualEnabled = true;
     mockGetRenewal.mockResolvedValue(ctx());
     mockRenew.mockResolvedValue(
-      sub({ payment: { id: 3, amount: '49.95', currency: 'SAR', status: 'pending', gateway: 'manual', checkout_url: null, manual: { whatsapp_url: 'https://wa.me/1', reference: 'R', amount: '49.95', currency: 'SAR', label: 'bKash' } } }),
+      { kind: 'subscription', subscription: sub({ payment: { id: 3, amount: '49.95', currency: 'SAR', status: 'pending', gateway: 'manual', checkout_url: null, manual: { whatsapp_url: 'https://wa.me/1', reference: 'R', amount: '49.95', currency: 'SAR', label: 'bKash' } } }) },
     );
     await show();
     await fireEvent.press(await screen.findByText(/bKash \/ Nagad/));
@@ -261,7 +260,7 @@ describe('renew screen', () => {
 
   it('restarts an ended plan on a later day the customer picks', async () => {
     mockGetRenewal.mockResolvedValue(ctx({ restart: true, opens_on: null, proposed_start: todayISO(1), deadline_at: null }));
-    mockRenew.mockResolvedValue(sub({ id: 12, status: 'active', payment: { id: 4, amount: '49.95', currency: 'SAR', status: 'succeeded', gateway: 'test', checkout_url: null } }));
+    mockRenew.mockResolvedValue({ kind: 'subscription', subscription: sub({ id: 12, status: 'active', payment: { id: 4, amount: '49.95', currency: 'SAR', status: 'succeeded', gateway: 'test', checkout_url: null } }) });
     await show();
     await screen.findByTestId('renew-submit');
     const later = screen.getAllByRole('button').filter((b) => b.props.accessibilityLabel && /\d/.test(b.props.accessibilityLabel));

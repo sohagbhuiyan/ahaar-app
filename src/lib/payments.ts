@@ -275,8 +275,8 @@ export function checkoutGateway(
     return CASH_GATEWAY;
   }
   if (method === 'manual') return MANUAL_GATEWAY;
-  // Extras and guest portions keep the API's own default for card.
-  return extra ? undefined : MOYASAR_GATEWAY;
+  // Card is always Moyasar: the API takes the pay-first path only for an explicit gateway.
+  return MOYASAR_GATEWAY;
 }
 
 /**

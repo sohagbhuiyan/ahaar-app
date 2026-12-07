@@ -15,6 +15,7 @@
  */
 import { apiClient, unwrap } from '../client';
 import { normalizeOrder, normalizePaginated } from '../normalize';
+import { parsePlacement, type Placement } from '../placement';
 import type { ApiEnvelope, Paginated } from '../types/common';
 import type {
   CreateExtraOrderPayload,
@@ -26,24 +27,6 @@ import type {
 
 type Raw = Record<string, unknown>;
 type PaginatedBody = { data?: Raw[]; meta?: Paginated<Order>['meta'] };
-
-/**
- * The three creation endpoints all answer through `OrderController::withPayment`,
- * which nests the resource one level deeper than every read does:
- *
- *   read:   { data: { id, … } }
- *   create: { data: { order: { id, … } } }
- *
- * Unwrapping only the envelope would hand `normalizeOrder` the `{ order: … }`
- * wrapper, producing an order with `id: undefined` and no `payment` — i.e. a
- * checkout that silently can't be paid. Tolerates the flat shape too, so a
- * backend that stops nesting doesn't break the client.
- */
-function unwrapOrder(body: ApiEnvelope<Raw>): Raw {
-  const data = unwrap(body);
-  const nested = data.order as Raw | undefined;
-  return nested ?? data;
-}
 
 /**
  * GET /orders — the customer's own orders, newest first, 20 per page.
@@ -80,26 +63,26 @@ export async function getOrder(id: number | string): Promise<Order> {
 export async function createExtraOrder(
   payload: CreateExtraOrderPayload,
   idempotencyKey?: string,
-): Promise<Order> {
+): Promise<Placement> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(
     '/orders/extra',
     payload,
     idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
   );
-  return normalizeOrder(unwrapOrder(data));
+  return parsePlacement(unwrap(data));
 }
 
 /** POST /orders/guest — `guests_count` must be 1-10. */
 export async function createGuestOrder(
   payload: CreateGuestOrderPayload,
   idempotencyKey?: string,
-): Promise<Order> {
+): Promise<Placement> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(
     '/orders/guest',
     payload,
     idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
   );
-  return normalizeOrder(unwrapOrder(data));
+  return parsePlacement(unwrap(data));
 }
 
 /**
@@ -111,13 +94,13 @@ export async function createGuestOrder(
 export async function createInstantOrder(
   payload: CreateInstantOrderPayload,
   idempotencyKey?: string,
-): Promise<Order> {
+): Promise<Placement> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(
     '/orders/instant',
     payload,
     idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
   );
-  return normalizeOrder(unwrapOrder(data));
+  return parsePlacement(unwrap(data));
 }
 
 /** POST /orders/{id}/cancel */

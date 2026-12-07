@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as subscriptionsApi from '../../api/endpoints/subscriptions';
+import type { SubscriptionPurchase } from '../../api/endpoints/subscriptions';
 import type {
   CreateSubscriptionPayload,
   PauseSubscriptionPayload,
@@ -96,7 +97,7 @@ export function useCurrentSubscription() {
  * lingering draft would let the customer submit it twice.
  */
 export function useCreateSubscription(options?: {
-  onSuccess?: (subscription: Subscription) => void;
+  onSuccess?: (purchase: SubscriptionPurchase) => void;
 }) {
   const queryClient = useQueryClient();
   const clearCart = useCartStore((s) => s.clear);
@@ -111,7 +112,12 @@ export function useCreateSubscription(options?: {
       idempotencyKey?: string;
     }) => subscriptionsApi.createSubscription(payload, idempotencyKey),
 
-    onSuccess: (subscription) => {
+    onSuccess: (purchase) => {
+      // Card: nothing is bought yet, so the basket and the lists stay as they are until it is paid.
+      if (purchase.kind === 'checkout') {
+        options?.onSuccess?.(purchase);
+        return;
+      }
       clearCart();
 
       queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
@@ -120,7 +126,7 @@ export function useCreateSubscription(options?: {
       // list must stop showing the previous subscription's days.
       queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
 
-      options?.onSuccess?.(subscription);
+      options?.onSuccess?.(purchase);
     },
   });
 }

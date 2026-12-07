@@ -11,6 +11,7 @@
  * menu server-side and frozen at purchase.
  */
 import { apiClient, unwrap } from '../client';
+import { checkoutUrlOf } from '../placement';
 import {
   normalizePaginated,
   normalizeQuota,
@@ -88,10 +89,18 @@ export async function getSubscription(
  * subscriptions and two payments — the backend honours the header when
  * initiating payment.
  */
+/**
+ * A plan purchase: bought now (cash, bKash/Nagad), or waiting on the card gateway at
+ * `checkoutUrl`. A card plan is created only once its payment is confirmed.
+ */
+export type SubscriptionPurchase =
+  | { kind: 'checkout'; checkoutUrl: string }
+  | { kind: 'subscription'; subscription: Subscription };
+
 export async function createSubscription(
   payload: CreateSubscriptionPayload,
   idempotencyKey?: string,
-): Promise<Subscription> {
+): Promise<SubscriptionPurchase> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(
     '/subscriptions',
     payload,
@@ -100,9 +109,11 @@ export async function createSubscription(
       : undefined,
   );
   const body = unwrap(data);
+  const checkoutUrl = checkoutUrlOf(body);
+  if (checkoutUrl) return { kind: 'checkout', checkoutUrl };
   // `SubscriptionController::store` nests one level deeper than every read
   // does. Tolerate the flat shape so a backend that stops nesting still works.
-  return normalizeSubscription((body.subscription as Raw | undefined) ?? body);
+  return { kind: 'subscription', subscription: normalizeSubscription((body.subscription as Raw | undefined) ?? body) };
 }
 
 /**
@@ -181,12 +192,14 @@ export async function renewSubscription(
   id: number | string,
   payload: RenewSubscriptionPayload,
   idempotencyKey: string,
-): Promise<Subscription> {
+): Promise<SubscriptionPurchase> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>(`/subscriptions/${id}/renew`, payload, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
   const body = unwrap(data);
-  return normalizeSubscription((body.subscription as Raw | undefined) ?? body);
+  const checkoutUrl = checkoutUrlOf(body);
+  if (checkoutUrl) return { kind: 'checkout', checkoutUrl };
+  return { kind: 'subscription', subscription: normalizeSubscription((body.subscription as Raw | undefined) ?? body) };
 }
 
 /** POST /subscriptions/{id}/withdraw — drop a renewal that isn't paid yet. */

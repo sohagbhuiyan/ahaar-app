@@ -43,7 +43,7 @@ export function useAddPaidAddons(deliveryId: number) {
       gateway,
     }: {
       items: OrderLineInput[];
-      gateway?: 'test' | 'mollie' | 'stripe';
+      gateway?: 'test' | 'mollie' | 'stripe' | 'moyasar';
     }) => addonsApi.addPaidAddons(deliveryId, items, gateway),
 
     onSettled: () => {

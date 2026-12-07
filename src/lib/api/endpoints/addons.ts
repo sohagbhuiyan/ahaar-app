@@ -18,14 +18,14 @@
  * than try/catching per interaction.
  */
 import { apiClient, unwrap } from '../client';
-import { normalizeOrder } from '../normalize';
+import { parsePlacement, type Placement } from '../placement';
 import {
   AddonsNotAvailableError,
   type AddFreeAddonPayload,
   type DeliveryAddon,
 } from '../types/addons';
 import type { ApiEnvelope } from '../types/common';
-import type { Order, OrderLineInput } from '../types/order';
+import type { OrderLineInput } from '../types/order';
 
 type Raw = Record<string, unknown>;
 
@@ -51,14 +51,14 @@ export function isAddonsApiAvailable(): boolean {
 export async function addPaidAddons(
   deliveryId: number,
   items: OrderLineInput[],
-  gateway?: 'test' | 'mollie' | 'stripe',
-): Promise<Order> {
+  gateway?: 'test' | 'mollie' | 'stripe' | 'moyasar',
+): Promise<Placement> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>('/orders/extra', {
     daily_delivery_id: deliveryId,
     items,
     gateway,
   });
-  return normalizeOrder(unwrap(data));
+  return parsePlacement(unwrap(data));
 }
 
 // ── Stubbed: the free / opt-in add-on API ────────────────────────────────────

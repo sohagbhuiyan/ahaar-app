@@ -283,9 +283,9 @@ describe('checkoutGateway', () => {
     expect(() => checkoutGateway('cash', 'guest')).toThrow();
   });
 
-  it('sends no gateway for card on an extra or guest order, or when nothing is offered', () => {
-    expect(checkoutGateway('card', 'extra')).toBeUndefined();
-    expect(checkoutGateway('card', 'guest')).toBeUndefined();
+  it('sends Moyasar for card on an extra or guest order, and nothing when no method is chosen', () => {
+    expect(checkoutGateway('card', 'extra')).toBe('moyasar');
+    expect(checkoutGateway('card', 'guest')).toBe('moyasar');
     expect(checkoutGateway(null, 'order')).toBeUndefined();
   });
 });

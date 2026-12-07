@@ -177,7 +177,16 @@ export default function RenewPlanScreen() {
         idempotencyKey,
       },
       {
-        onSuccess: async (renewal) => {
+        onSuccess: async (purchase) => {
+          // Card: the next cycle is created once the gateway confirms the payment.
+          if (purchase.kind === 'checkout') {
+            const paymentId = await openCheckout(purchase.checkoutUrl);
+            if (paymentId !== null) {
+              router.replace(paymentResultHref(paymentId));
+            }
+            return;
+          }
+          const renewal = purchase.subscription;
           // bKash / Nagad: nothing is paid yet — WhatsApp, then the plan,
           // whose next-cycle card keeps the number and the reference.
           if (renewal.payment?.gateway === MANUAL_GATEWAY) {

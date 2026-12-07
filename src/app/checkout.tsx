@@ -24,13 +24,12 @@ import {
 import { isApiError } from '@/lib/api/types/common';
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
-import type { Subscription } from '@/lib/api/types/subscription';
+import type { SubscriptionPurchase } from '@/lib/api/endpoints/subscriptions';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import {
   checkoutGateway,
   effectiveMethod,
   isCashAllowedForAmount,
-  isPayable,
   MANUAL_GATEWAY,
   openWhatsApp,
   paymentOptions,
@@ -176,7 +175,14 @@ export default function CheckoutScreen() {
   );
 
   const createSubscription = useCreateSubscription({
-    onSuccess: async (subscription: Subscription) => {
+    onSuccess: async (purchase: SubscriptionPurchase) => {
+      // Card: the plan is created once Moyasar confirms the payment. Open the gateway now.
+      if (purchase.kind === 'checkout') {
+        const paymentId = await openCheckout(purchase.checkoutUrl);
+        if (paymentId !== null) router.replace(paymentResultHref(paymentId));
+        return;
+      }
+      const subscription = purchase.subscription;
       // bKash / Nagad: nothing is paid yet — WhatsApp first, then the
       // subscription screen, which keeps the number and the order reference.
       if (subscription.payment?.gateway === MANUAL_GATEWAY) {
@@ -191,16 +197,6 @@ export default function CheckoutScreen() {
 
       toast.success(t('ordering.checkout.success'));
 
-      // Deliveries are generated when the payment settles, not here — so send
-      // the customer to pay before the subscription screen, which would
-      // otherwise show an empty schedule and look broken.
-      if (isPayable(subscription.payment)) {
-        const paymentId = await openCheckout(subscription.payment.checkout_url);
-        if (paymentId !== null) {
-          router.replace(paymentResultHref(paymentId));
-          return;
-        }
-      }
       router.replace({
         pathname: '/subscriptions/[id]',
         params: { id: String(subscription.id) },

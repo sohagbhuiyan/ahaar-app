@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
@@ -17,9 +18,10 @@ import { isApiError } from '@/lib/api/types/common';
 import { uuidV4 } from '@/lib/id';
 import type { Order } from '@/lib/api/types/order';
 import {
-  isPayable,
   MANUAL_GATEWAY,
+  MOYASAR_GATEWAY,
   openWhatsApp,
+  paymentResultHref,
 } from '@/lib/payments';
 import {
   useAddonCatalogue,
@@ -59,9 +61,9 @@ function usePaymentChoice() {
   };
 }
 
-/** The request field for a choice; card sends none so the API's default applies. */
+/** The request field for a choice. Card is Moyasar, named explicitly: the API takes the pay-first path only for it. */
 function gatewayFor(pay: Pay) {
-  return pay === 'manual' ? { gateway: MANUAL_GATEWAY } : {};
+  return pay === 'manual' ? { gateway: MANUAL_GATEWAY } : { gateway: MOYASAR_GATEWAY };
 }
 
 /**
@@ -139,6 +141,7 @@ export function ExtraOrderSheet({
   /** Card is the default; bKash / Nagad is a deliberate choice. */
   const payment = usePaymentChoice();
   const openCheckout = useOpenCheckout();
+  const router = useRouter();
   const attempt = useAttemptKey('extra');
 
   /**
@@ -214,7 +217,21 @@ export function ExtraOrderSheet({
         idempotencyKey,
       },
       {
-        onSuccess: async (order) => {
+        onSuccess: async (placed) => {
+          // Card: nothing is added until Moyasar confirms. Open the gateway now; the
+          // picks stay if the customer backs out there.
+          if (placed.kind === 'checkout') {
+            const paymentId = await openCheckout(placed.checkoutUrl);
+            if (paymentId === null) return;
+            setPicked({});
+            setBundles({});
+            payment.reset();
+            attempt.next();
+            onClose();
+            router.replace(paymentResultHref(paymentId));
+            return;
+          }
+          const order = placed.order;
           setPicked({});
           setBundles({});
           payment.reset();
@@ -227,8 +244,6 @@ export function ExtraOrderSheet({
             // Nothing goes on the plate until staff see the money; the order
             // screen keeps the WhatsApp details if the hand-off fails.
             await openWhatsApp(order.payment?.manual?.whatsapp_url);
-          } else if (isPayable(order.payment)) {
-            await openCheckout(order.payment.checkout_url);
           }
           onPlaced?.(order);
         },
@@ -490,6 +505,7 @@ export function GuestOrderSheet({
   const [guests, setGuests] = useState(1);
   const payment = usePaymentChoice();
   const openCheckout = useOpenCheckout();
+  const router = useRouter();
   const pay = payment.pay;
   const attempt = useAttemptKey('guest');
   const createGuest = useCreateGuestOrder();
@@ -516,7 +532,18 @@ export function GuestOrderSheet({
         idempotencyKey: attempt.keyFor(`${deliveryId}-${pay}-${guests}`),
       },
       {
-        onSuccess: async (order) => {
+        onSuccess: async (placed) => {
+          // Card: the guest portions are added once Moyasar confirms the payment.
+          if (placed.kind === 'checkout') {
+            const paymentId = await openCheckout(placed.checkoutUrl);
+            if (paymentId === null) return;
+            payment.reset();
+            attempt.next();
+            onClose();
+            router.replace(paymentResultHref(paymentId));
+            return;
+          }
+          const order = placed.order;
           payment.reset();
           attempt.next();
           onClose();
@@ -527,8 +554,6 @@ export function GuestOrderSheet({
           );
           if (pay === 'manual') {
             await openWhatsApp(order.payment?.manual?.whatsapp_url);
-          } else if (isPayable(order.payment)) {
-            await openCheckout(order.payment.checkout_url);
           }
           onPlaced?.(order);
         },

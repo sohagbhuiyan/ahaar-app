@@ -8,9 +8,8 @@
  * `checkoutCart` then buys exactly that, refusing (409) if a price moved.
  */
 import { apiClient, unwrap } from '../client';
-import { normalizeOrder } from '../normalize';
+import { parsePlacement, type Placement } from '../placement';
 import type { ApiEnvelope } from '../types/common';
-import type { Order } from '../types/order';
 
 type Raw = Record<string, unknown>;
 
@@ -110,10 +109,9 @@ export async function mergeCart(body: CartLinesBody): Promise<ServerCart> {
 }
 
 /** POST /cart/checkout — the whole cart as ONE order (nested like every create). */
-export async function checkoutCart(payload: CheckoutCartPayload, idempotencyKey: string): Promise<Order> {
+export async function checkoutCart(payload: CheckoutCartPayload, idempotencyKey: string): Promise<Placement> {
   const { data } = await apiClient.post<ApiEnvelope<Raw>>('/cart/checkout', payload, {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
-  const body = unwrap(data);
-  return normalizeOrder(((body.order as Raw | undefined) ?? body) as Raw);
+  return parsePlacement(unwrap(data));
 }
