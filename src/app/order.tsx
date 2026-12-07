@@ -8,15 +8,14 @@ import { toast } from 'sonner-native';
 import {
   AddressFormSheet,
   AddressPicker,
-  CashOnDeliveryCheckbox,
   FoodImage,
   formatAddress,
   OfflineBanner,
+  PaymentMethodPicker,
   ScreenHeader,
 } from '@/components/shared';
 import {
   Badge,
-  Checkbox,
   Button,
   Card,
   EmptyState,
@@ -33,12 +32,14 @@ import type { Order } from '@/lib/api/types/order';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { normalizePhone } from '@/lib/phone';
 import {
-  CASH_GATEWAY,
-  MANUAL_GATEWAY,
-  openWhatsApp,
+  checkoutGateway,
+  effectiveMethod,
   isCashAllowedForAmount,
   isPayable,
-  openCheckout,
+  openWhatsApp,
+  paymentOptions,
+  paymentResultHref,
+  type PayMethod,
 } from '@/lib/payments';
 import {
   CART_PRICING_KEY,
@@ -46,6 +47,7 @@ import {
   useCartPricing,
   useCheckoutCart,
   useIsSignedIn,
+  useOpenCheckout,
   useOrderingStatus,
   usePaymentMethods,
   ORDERING_STATUS_KEY,
@@ -149,40 +151,26 @@ export default function InstantOrderScreen() {
   // one line across `items` and `packages`, not specifically a dish.
   const isEmpty = lines.length === 0 && packageLines.length === 0;
 
-  // Unticked = the API's default gateway (`test` for now, a real one later);
-  // ticked = cash on delivery, the deliberate choice.
-  const [payWithCash, setPayWithCash] = useState(false);
-
-  /**
-   * Cash, but only while the basket is small enough for a rider to collect.
-   * Derived rather than stored, so a basket that grows past the ceiling can't
-   * carry a now-invalid choice to submit. The server's flag is the rule; the
-   * local constant only covers the moment before the first server price.
-   */
-  // An open due from a returned cash order pauses cash altogether (paying online still works).
-  const cashRestricted = !!priced?.cash_restricted || !!profile?.account_standing?.cash_blocked;
-  const cashAllowed =
-    !cashRestricted && (priced ? !priced.exceeds_cash_limit : isCashAllowedForAmount(total));
   // A confirmed due puts the account on hold: the API refuses every purchase, so say so up front.
   const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
-  const useCash = payWithCash && cashAllowed;
 
-  // bKash / Nagad, arranged on WhatsApp and confirmed by staff. Offered only
-  // while the server says so; not paused by a cash due (it is paid up front).
+  // Card (Moyasar), cash on delivery or bKash / Nagad. Cash is paused by an
+  // open due, and is over the ceiling when the server says so (the local
+  // constant only covers the moment before the first server price).
+  const cashRestricted = !!priced?.cash_restricted || !!profile?.account_standing?.cash_blocked;
   const { data: paymentMethods } = usePaymentMethods();
-  const manualOffered = !!paymentMethods?.manual.enabled;
-  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
-  const [payManual, setPayManual] = useState(false);
-  const useManual = payManual && manualOffered && !useCash;
-  const chooseCash = (next: boolean) => {
-    setPayWithCash(next);
-    if (next) setPayManual(false);
-  };
-  const chooseManual = (next: boolean) => {
-    setPayManual(next);
-    if (next) setPayWithCash(false);
-  };
+  const [picked, setPicked] = useState<PayMethod | null>('card');
+  const options = paymentOptions({
+    methods: paymentMethods,
+    product: 'order',
+    amount: total,
+    cashOverLimit: priced ? priced.exceeds_cash_limit : !isCashAllowedForAmount(total),
+    cashRestricted,
+  });
+  const chosen = effectiveMethod(picked, options);
+  const useCash = chosen === 'cash';
+  const useManual = chosen === 'manual';
 
   /**
    * One key per attempt, not per basket. Kept across a dropped response (a
@@ -193,6 +181,7 @@ export default function InstantOrderScreen() {
   const attemptKey = useRef(newAttemptKey());
 
   const createOrder = useCheckoutCart();
+  const openCheckout = useOpenCheckout();
 
   const goToOrder = (order: Order) =>
     router.replace({ pathname: '/orders/[id]', params: { id: String(order.id) } });
@@ -201,6 +190,7 @@ export default function InstantOrderScreen() {
     if (isEmpty) return;
     setSubmitError(null);
     setRefusal(null);
+    const gateway = checkoutGateway(chosen, 'order');
 
     // Same rule as the API's `App\Support\Phone`; sent as E.164.
     const e164 = normalizePhone(phone);
@@ -221,8 +211,8 @@ export default function InstantOrderScreen() {
           address_id: effectiveAddressId,
           expected_total: total,
           ...(needsPhone && e164 ? { phone: e164 } : {}),
-          // Omitted unless cash is chosen, so the API uses its default gateway.
-          ...(useCash ? { gateway: CASH_GATEWAY } : useManual ? { gateway: MANUAL_GATEWAY } : {}),
+          // Omitted when no method is offered, so the API uses its default gateway.
+          ...(gateway ? { gateway } : {}),
         },
         idempotencyKey: attemptKey.current,
       },
@@ -251,9 +241,13 @@ export default function InstantOrderScreen() {
             return;
           }
 
-          // `test` settles on the spot; a real gateway leaves a page to pay on.
+          // Card leaves a hosted page to pay on; the return lands on the result.
           if (isPayable(order.payment)) {
-            await openCheckout(order.payment.checkout_url);
+            const paymentId = await openCheckout(order.payment.checkout_url);
+            if (paymentId !== null) {
+              router.replace(paymentResultHref(paymentId));
+              return;
+            }
           }
           goToOrder(order);
         },
@@ -276,7 +270,7 @@ export default function InstantOrderScreen() {
           const dues = duesRefusal(error);
           if (dues) {
             setRefusal(dues);
-            if (dues.kind === 'cash_restricted') setPayWithCash(false);
+            if (dues.kind === 'cash_restricted') setPicked('card');
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
             void queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
             toast.error(dues.message ?? t('ordering.order.failed'));
@@ -290,7 +284,7 @@ export default function InstantOrderScreen() {
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
           }
           if (isApiError(error) && error.reason === 'cash_limit') {
-            setPayWithCash(false);
+            setPicked('card');
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
           }
           if (isApiError(error) && error.errors?.phone?.[0]) {
@@ -492,20 +486,11 @@ export default function InstantOrderScreen() {
         {/* Payment method */}
         <View className="mt-6 px-5">
           <StepLabel n={needsPhone ? 3 : 2} label={t('ordering.order.howToPay')} />
-          <CashOnDeliveryCheckbox
-            checked={useCash}
-            onChange={chooseCash}
-            total={total}
-            restricted={cashRestricted}
-          />
-          {manualOffered ? (
-            <Checkbox
-              className="mt-2"
-              checked={useManual}
-              onChange={chooseManual}
-              label={t('ordering.manual.label', { method: manualLabel })}
-              description={t('ordering.manual.hint')}
-            />
+          <PaymentMethodPicker options={options} value={chosen} onChange={setPicked} />
+          {!chosen || useCash ? (
+            <Text className="mt-2 px-1 text-xs leading-5 text-text-muted">
+              {t('ordering.cod.exactChange')}
+            </Text>
           ) : null}
         </View>
 
@@ -563,7 +548,7 @@ export default function InstantOrderScreen() {
                     useCash
                       ? t('ordering.paymentMethod.cash')
                       : useManual
-                        ? manualLabel
+                        ? (paymentMethods?.manual.label ?? 'bKash / Nagad')
                         : t('ordering.paymentMethod.card')
                   }
                 />

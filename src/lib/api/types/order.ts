@@ -24,7 +24,7 @@ export type OrderType = 'extra' | 'guest' | 'instant';
  *
  * `test` only resolves in the API's local/testing environments.
  */
-export type PaymentGateway = 'test' | 'mollie' | 'stripe' | 'cash' | 'manual';
+export type PaymentGateway = 'test' | 'mollie' | 'stripe' | 'moyasar' | 'cash' | 'manual';
 
 /**
  * bKash / Nagad (`manual`) while unpaid: who to WhatsApp and what to say.
@@ -91,6 +91,18 @@ export interface Payment {
   created_at: string;
   /** bKash / Nagad hand-off while unpaid (see `ManualPaymentInfo`). */
   manual?: ManualPaymentInfo | null;
+  /**
+   * A failed card payment whose order or plan still awaits the money: the
+   * customer may start a new attempt (`POST /payments/{id}/retry`). Only ever
+   * true for a failed Moyasar payment.
+   */
+  can_retry: boolean;
+  /** While pending: the outcome of the latest card attempt (`failed` after a decline). */
+  last_attempt?: string | null;
+  /** The card was closed because its order was cancelled to pay another way. */
+  cancelled?: boolean;
+  /** Paid after its order was cancelled: held for a refund, never fulfilled. */
+  refund_pending?: boolean;
 }
 
 /**

@@ -19,13 +19,13 @@ import type { Order } from '@/lib/api/types/order';
 import {
   isPayable,
   MANUAL_GATEWAY,
-  openCheckout,
   openWhatsApp,
 } from '@/lib/payments';
 import {
   useAddonCatalogue,
   useCreateExtraOrder,
   useCreateGuestOrder,
+  useOpenCheckout,
   usePackages,
   usePaymentMethods,
 } from '@/lib/query/hooks';
@@ -138,6 +138,7 @@ export function ExtraOrderSheet({
   const [bundles, setBundles] = useState<Record<number, number>>({});
   /** Card is the default; bKash / Nagad is a deliberate choice. */
   const payment = usePaymentChoice();
+  const openCheckout = useOpenCheckout();
   const attempt = useAttemptKey('extra');
 
   /**
@@ -488,6 +489,7 @@ export function GuestOrderSheet({
   const { t } = useTranslation();
   const [guests, setGuests] = useState(1);
   const payment = usePaymentChoice();
+  const openCheckout = useOpenCheckout();
   const pay = payment.pay;
   const attempt = useAttemptKey('guest');
   const createGuest = useCreateGuestOrder();

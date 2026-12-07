@@ -17,12 +17,12 @@ import {
 import {
   isAwaitingCash,
   isPayable,
-  openCheckout,
+  paymentResultHref,
   paymentMethodLabel,
   paymentStatusLabel,
   paymentStatusTone,
 } from '@/lib/payments';
-import { useIsSignedIn, usePayments } from '@/lib/query/hooks';
+import { useIsSignedIn, useOpenCheckout, usePayments } from '@/lib/query/hooks';
 import { useAuthPromptStore } from '@/lib/store';
 import { formatMoney, formatShortDate } from '@/lib/utils';
 
@@ -43,6 +43,11 @@ import { formatMoney, formatShortDate } from '@/lib/utils';
 export default function PaymentsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const openCheckout = useOpenCheckout();
+  const payNow = async (url: string) => {
+    const paymentId = await openCheckout(url);
+    if (paymentId !== null) router.push(paymentResultHref(paymentId));
+  };
   const signedIn = useIsSignedIn();
   const promptLogin = useAuthPromptStore((s) => s.prompt);
 
@@ -122,7 +127,7 @@ export default function PaymentsScreen() {
                       amount: formatMoney(outstanding.reduce((sum, p) => sum + p.amount, 0)),
                     })}
                     className="mt-4"
-                    onPress={() => openCheckout(outstanding[0].checkout_url!)}
+                    onPress={() => void payNow(outstanding[0].checkout_url!)}
                   />
                 </View>
               </Card>
@@ -176,7 +181,7 @@ export default function PaymentsScreen() {
                         size="sm"
                         fullWidth={false}
                         className="mt-2 self-start"
-                        onPress={() => openCheckout(payment.checkout_url)}
+                        onPress={() => void payNow(payment.checkout_url)}
                       />
                     ) : null}
                   </View>

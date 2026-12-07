@@ -93,7 +93,13 @@ export {
   type LocationSource,
   type SaveLocationResult,
 } from './useLocation';
-export { usePaymentMethods, usePayments } from './usePayments';
+export {
+  usePaymentMethods,
+  usePaymentStatus,
+  usePayments,
+  useOpenCheckout,
+  useRetryPayment,
+} from './usePayments';
 export {
   useOrderTracking,
   useDeliveryTracking,

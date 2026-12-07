@@ -20,6 +20,8 @@ import * as WebBrowser from 'expo-web-browser';
 import i18n from './i18n';
 
 import { colors } from './theme';
+import { formatMoney } from './utils';
+import type { PaymentMethods } from './api/endpoints/payments';
 import type { Payment, PaymentGateway, PaymentStatus } from './api/types/order';
 
 /** The gateway name the API uses for cash on delivery. */
@@ -135,22 +137,290 @@ export function paymentMethodLabel(payment: Payment | null | undefined): string 
   return payment.gateway;
 }
 
+/** The gateway name for Moyasar hosted card payments. */
+export const MOYASAR_GATEWAY: PaymentGateway = 'moyasar';
+
+/**
+ * Where the API sends the customer after a Moyasar hosted page, when the
+ * request carried `X-Client: app`. Must match `app.json` `scheme`.
+ */
+export const PAYMENT_RETURN_URL = 'ahaarapp://payment-result';
+
+/** Which ways to pay a checkout offers. Card is Moyasar; cash and bKash/Nagad as before. */
+export type PayMethod = 'card' | 'cash' | 'manual';
+
+/** The screens that take a payment method. Extras and guest orders never offer cash. */
+export type PayProduct = 'order' | 'subscription' | 'extra' | 'guest';
+
+export interface PaymentOption {
+  method: PayMethod;
+  label: string;
+  description: string;
+  /** Shown, so the customer sees why it is unavailable, but not selectable. */
+  disabled: boolean;
+}
+
+export interface PaymentOptionInput {
+  /** `GET /payment-methods`; nothing is offered until it has loaded. */
+  methods: PaymentMethods | undefined;
+  product: PayProduct;
+  /** The amount the customer pays now (the cash ceiling is checked on it). */
+  amount: number;
+  /** The server says this basket is over the cash ceiling. */
+  cashOverLimit: boolean;
+  /** Cash is paused for this account (an open due from a returned cash order). */
+  cashRestricted: boolean;
+}
+
+/**
+ * The payment options a product screen should show, in display order.
+ *
+ * Card only when Moyasar is enabled; cash only where the API takes it (menu
+ * orders and plans, never extras or guest portions) and the amount is within
+ * the ceiling; bKash / Nagad only where the API offers it for that product.
+ * An option that is switched off is left out entirely; one that exists but
+ * cannot be chosen right now (cash over the ceiling, or paused) is kept and
+ * disabled with the reason, because a control that silently vanishes reads
+ * as a bug.
+ */
+export function paymentOptions({
+  methods,
+  product,
+  amount,
+  cashOverLimit,
+  cashRestricted,
+}: PaymentOptionInput): PaymentOption[] {
+  if (!methods) return [];
+  const options: PaymentOption[] = [];
+
+  // Read defensively: a cached /payment-methods body may predate a field.
+  if (methods.moyasar?.enabled) {
+    options.push({
+      method: 'card',
+      label: i18n.t('ordering.paymentChoice.card.label'),
+      description: i18n.t(
+        product === 'subscription'
+          ? 'ordering.paymentChoice.card.hintSubscription'
+          : 'ordering.paymentChoice.card.hint',
+      ),
+      disabled: false,
+    });
+  }
+
+  const cashAvailableForProduct =
+    product === 'order' || (product === 'subscription' && methods.cash?.subscriptions);
+  if (methods.cash?.enabled && cashAvailableForProduct) {
+    const overCap = cashOverLimit;
+    options.push({
+      method: 'cash',
+      label: i18n.t('ordering.cod.label'),
+      description: cashRestricted
+        ? i18n.t('dues.cashRestricted')
+        : overCap
+          ? i18n.t('ordering.cod.overCap', { amount: formatMoney(CASH_MAX_AMOUNT) })
+          : i18n.t('ordering.cod.payAmount', { amount: formatMoney(amount) }),
+      disabled: overCap || cashRestricted,
+    });
+  }
+
+  if (methods.manual?.enabled && (product !== 'subscription' || methods.manual.subscriptions)) {
+    options.push({
+      method: 'manual',
+      label: i18n.t('ordering.manual.label', { method: methods.manual.label }),
+      description: i18n.t(
+        product === 'subscription' ? 'ordering.manual.hintSubscription' : 'ordering.manual.hint',
+      ),
+      disabled: false,
+    });
+  }
+
+  return options;
+}
+
+/**
+ * The method that will actually be used, given what the customer picked.
+ *
+ * Keeps today's default: card when it is offered. A picked option that is no
+ * longer selectable (cash over the ceiling, or switched off) falls back the
+ * same way. When card is not offered at all the answer is `null`, meaning no
+ * `gateway` is sent and the API's own default applies. Cash is never chosen
+ * for the customer.
+ */
+export function effectiveMethod(
+  picked: PayMethod | null,
+  options: PaymentOption[],
+): PayMethod | null {
+  const usable = (m: PayMethod) => options.some((o) => o.method === m && !o.disabled);
+  if (picked && usable(picked)) return picked;
+  if (usable('card')) return 'card';
+  return null;
+}
+
+/**
+ * The `gateway` field for a checkout body, or `undefined` to send none.
+ *
+ * Cash on an extra or guest order is refused here rather than sent, because
+ * the API refuses it there and the customer would otherwise see a 422 for a
+ * choice the screen never offered.
+ */
+export function checkoutGateway(
+  method: PayMethod | null,
+  product: PayProduct,
+): PaymentGateway | undefined {
+  if (method === null) return undefined;
+  const extra = product === 'extra' || product === 'guest';
+  if (method === 'cash') {
+    if (extra) throw new Error(`Cash on delivery is not available for ${product} orders.`);
+    return CASH_GATEWAY;
+  }
+  if (method === 'manual') return MANUAL_GATEWAY;
+  // Extras and guest portions keep the API's own default for card.
+  return extra ? undefined : MOYASAR_GATEWAY;
+}
+
+/**
+ * The payment id carried by the return deep link, or `null` for any other URL.
+ *
+ * The API redirects to `ahaarapp://payment-result?payment=<id>`. Anything
+ * else (a dismissed browser, a different path, a non-numeric id) is `null`,
+ * and the caller falls back to refetching the order.
+ */
+export function parsePaymentReturn(url: string | null | undefined): number | null {
+  if (!url) return null;
+  const queryAt = url.indexOf('?');
+  if (queryAt < 0) return null;
+  const base = url.slice(0, queryAt).replace(/\/+$/, '');
+  if (base !== 'ahaarapp://payment-result' && base !== 'ahaarapp:///payment-result') {
+    return null;
+  }
+  for (const pair of url.slice(queryAt + 1).split('&')) {
+    const [key, value = ''] = pair.split('=');
+    if (key === 'payment' && /^\d+$/.test(value)) {
+      const id = Number(value);
+      return id > 0 ? id : null;
+    }
+  }
+  return null;
+}
+
+/** The result screen for one payment, as a router target. */
+export function paymentResultHref(paymentId: number): { pathname: '/payment-result'; params: { payment: string } } {
+  return { pathname: '/payment-result', params: { payment: String(paymentId) } };
+}
+
+/** How often the result screen re-reads a pending payment. */
+export const PAYMENT_POLL_INTERVAL_MS = 2_000;
+/** How long it keeps reading before it stops and offers "Check again". */
+export const PAYMENT_POLL_WINDOW_MS = 30_000;
+
+/**
+ * Whether to read the payment again, and after how long (`false` to stop).
+ *
+ * Only the webhook marks a card payment `succeeded`, so a `pending` read after
+ * returning from Moyasar means "not yet", not "not paid". Polling stops at
+ * once for any settled state, and after the window for a still-pending one.
+ */
+export function paymentPollInterval(
+  status: PaymentStatus | undefined,
+  elapsedMs: number,
+): number | false {
+  if (status !== undefined && status !== 'pending') return false;
+  return elapsedMs < PAYMENT_POLL_WINDOW_MS ? PAYMENT_POLL_INTERVAL_MS : false;
+}
+
+/** What the result screen shows for a payment read. */
+export type PaymentResultState =
+  | 'processing'
+  | 'success'
+  | 'refund'
+  | 'failed'
+  | 'cancelled'
+  | 'declined'
+  | 'pending'
+  | 'other';
+
+export function paymentResultState(
+  payment: Pick<Payment, 'status' | 'last_attempt' | 'cancelled' | 'refund_pending'> | undefined,
+  timedOut: boolean,
+): PaymentResultState {
+  if (!payment) return 'processing';
+  switch (payment.status) {
+    case 'succeeded':
+      // Paid after its order was cancelled: never fulfilled, so not a success.
+      return payment.refund_pending ? 'refund' : 'success';
+    case 'failed':
+      // The order was cancelled to pay another way: say so rather than "failed".
+      return payment.cancelled ? 'cancelled' : 'failed';
+    case 'pending':
+      // A declined card with the invoice still open: say so at once.
+      if (payment.last_attempt === 'failed') return 'declined';
+      return timedOut ? 'pending' : 'processing';
+    default:
+      return 'other';
+  }
+}
+
+/** The order or plan a payment belongs to, for "View order" and "Pay another way". */
+export interface PaymentDestination {
+  pathname: '/orders/[id]' | '/subscriptions/[id]';
+  params: { id: string };
+  kind: 'order' | 'subscription';
+}
+
+/**
+ * Find the order or subscription a payment was taken for.
+ *
+ * The customer payment resource does not name its payable, so this matches
+ * the payment id against the orders' own `payment` and the subscriptions'
+ * `payment` and `next_cycle.payment` (a renewal is paid on its parent plan's
+ * card). `null` when nothing matches, which the caller answers with the
+ * order list.
+ */
+export function destinationForPayment(
+  paymentId: number,
+  records: {
+    orders: { id: number; payment?: { id: number } | null }[];
+    subscriptions: {
+      id: number;
+      payment?: { id: number } | null;
+      next_cycle?: { payment?: { id: number } | null } | null;
+    }[];
+  },
+): PaymentDestination | null {
+  const order = records.orders.find((o) => o.payment?.id === paymentId);
+  if (order) {
+    return { pathname: '/orders/[id]', params: { id: String(order.id) }, kind: 'order' };
+  }
+  const subscription = records.subscriptions.find(
+    (s) => s.payment?.id === paymentId || s.next_cycle?.payment?.id === paymentId,
+  );
+  if (subscription) {
+    return {
+      pathname: '/subscriptions/[id]',
+      params: { id: String(subscription.id) },
+      kind: 'subscription',
+    };
+  }
+  return null;
+}
+
 /**
  * Open the gateway's checkout page and resolve once the customer comes back.
  *
- * Resolving does **not** mean the payment succeeded — dismissing the sheet
- * looks identical to completing it from here. The only reliable answer is the
- * server's, so every caller refetches the order/subscription afterwards rather
- * than assuming an outcome.
+ * Uses an auth session rather than a plain browser so the sheet closes itself
+ * when Moyasar redirects to `ahaarapp://payment-result`. Resolves with the
+ * payment id from that redirect, or `null` when the customer closed the page
+ * without returning. A `null` is not a failure: the caller refetches the
+ * order, and the server stays the only source of the outcome.
  */
-export async function openCheckout(url: string): Promise<void> {
-  await WebBrowser.openBrowserAsync(url, {
+export async function openCheckout(url: string): Promise<number | null> {
+  const result = await WebBrowser.openAuthSessionAsync(url, PAYMENT_RETURN_URL, {
     // Match the app chrome so the hand-off doesn't look like leaving Ahaar.
     toolbarColor: colors.surface.DEFAULT,
     controlsColor: colors.brand[500],
-    dismissButtonStyle: 'close',
-    enableBarCollapsing: true,
   });
+  if (result.type !== 'success') return null;
+  return parsePaymentReturn(result.url);
 }
 
 /** The gateway name the API uses for bKash / Nagad (arranged on WhatsApp). */
@@ -181,4 +451,26 @@ export async function openWhatsApp(url: string | null | undefined): Promise<bool
   } catch {
     return false;
   }
+}
+
+/**
+ * The lines of a cancelled order, as they go into the basket for checkout.
+ * Lines with neither a dish nor a bundle id cannot be re-ordered; they are counted, not guessed.
+ */
+export function cartLinesForOrder(order: {
+  items?: { menu_item_id: number | null; package_id?: number | null; quantity: number }[];
+}): {
+  items: { menu_item_id: number; quantity: number }[];
+  packages: { package_id: number; quantity: number }[];
+  skipped: number;
+} {
+  const items: { menu_item_id: number; quantity: number }[] = [];
+  const packages: { package_id: number; quantity: number }[] = [];
+  let skipped = 0;
+  for (const line of order.items ?? []) {
+    if (line.package_id) packages.push({ package_id: line.package_id, quantity: line.quantity });
+    else if (line.menu_item_id) items.push({ menu_item_id: line.menu_item_id, quantity: line.quantity });
+    else skipped += 1;
+  }
+  return { items, packages, skipped };
 }

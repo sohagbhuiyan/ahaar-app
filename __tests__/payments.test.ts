@@ -20,6 +20,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     checkout_url: 'https://pay.example/1',
     paid_at: null,
     created_at: '2026-01-01T00:00:00Z',
+    can_retry: false,
     ...overrides,
   };
 }

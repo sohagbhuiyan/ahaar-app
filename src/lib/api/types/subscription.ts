@@ -124,8 +124,8 @@ export interface RenewSubscriptionPayload {
   address_id?: number | null;
   /** Restart only: a later first day than `proposed_start`. */
   start_date?: string;
-  /** Omitted: the default card gateway (`test` during development). Never cash. */
-  gateway?: 'manual';
+  /** Omitted: the API's default gateway. Cash is allowed on a renewal. */
+  gateway?: 'moyasar' | 'cash' | 'manual';
 }
 
 export type DeliveryStatus =
@@ -239,8 +239,8 @@ export interface CreateSubscriptionPayload {
   address_id?: number | null;
   /** YYYY-MM-DD — must be tomorrow or later. */
   start_date: string;
-  /** Defaults server-side to `payments.default`; 'test' during development. */
-  gateway?: 'test' | 'mollie' | 'stripe' | 'manual';
+  /** Omitted: the API's default gateway. Cash is allowed on a plan. */
+  gateway?: 'moyasar' | 'cash' | 'manual';
 }
 
 /** POST /subscriptions/{id}/pause */

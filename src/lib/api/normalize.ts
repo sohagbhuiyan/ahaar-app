@@ -369,6 +369,10 @@ export function normalizePayment(raw: Raw): Payment {
     paid_at: (raw.paid_at as string | null) ?? null,
     created_at: (raw.created_at as string) ?? '',
     manual: (raw.manual as Payment['manual']) ?? null,
+    can_retry: raw.can_retry === true,
+    last_attempt: (raw.last_attempt as string | null) ?? null,
+    cancelled: raw.cancelled === true,
+    refund_pending: raw.refund_pending === true,
   };
 }
 

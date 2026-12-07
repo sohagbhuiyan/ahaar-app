@@ -28,8 +28,9 @@ import {
 import { weekForDate } from '@/lib/api/endpoints/quota';
 import { isApiError } from '@/lib/api/types/common';
 import type { Delivery, SubscriptionStatus } from '@/lib/api/types/subscription';
-import { isPayable, openCheckout } from '@/lib/payments';
+import { isPayable, paymentResultHref } from '@/lib/payments';
 import {
+  useOpenCheckout,
   usePauseSubscription,
   useQuota,
   useResumeSubscription,
@@ -67,6 +68,11 @@ const RENEWAL_REASONS = new Set(['renewed_plan_cancelled', 'renewal_withdrawn', 
 export default function SubscriptionDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const openCheckout = useOpenCheckout();
+  const payNow = async (url: string) => {
+    const paymentId = await openCheckout(url);
+    if (paymentId !== null) router.push(paymentResultHref(paymentId));
+  };
   const { id } = useLocalSearchParams<{ id: string }>();
   const today = todayISO();
 
@@ -197,7 +203,7 @@ export default function SubscriptionDetailScreen() {
               <Button
                 label={t('account.subscription.completePayment')}
                 className="mt-4"
-                onPress={() => openCheckout(subscription.payment!.checkout_url!)}
+                onPress={() => void payNow(subscription.payment!.checkout_url!)}
               />
             </View>
           </Card>

@@ -9,8 +9,8 @@ import { OfflineBanner, OrderCard, ScreenHeader } from '@/components/shared';
 import { AccountStandingNotice } from '@/components/shared/DuesNotice';
 import { Button, EmptyState, ErrorState, LoadMore, SkeletonCard } from '@/components/ui';
 import type { Order, OrderStatus } from '@/lib/api/types/order';
-import { isPayable, openCheckout } from '@/lib/payments';
-import { useDeliverySlotMap, useFilteredOrders, useIsSignedIn } from '@/lib/query/hooks';
+import { isPayable, paymentResultHref } from '@/lib/payments';
+import { useDeliverySlotMap, useFilteredOrders, useIsSignedIn, useOpenCheckout } from '@/lib/query/hooks';
 
 /** `undefined` = every order. Mirrors `OrderFilters.status`. */
 /** `label` is a translation key, resolved at render time. */
@@ -33,6 +33,11 @@ const FILTERS: { label: string; value: OrderStatus | undefined }[] = [
 export default function OrdersScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const openCheckout = useOpenCheckout();
+  const payNow = async (url: string) => {
+    const paymentId = await openCheckout(url);
+    if (paymentId !== null) router.push(paymentResultHref(paymentId));
+  };
   const signedIn = useIsSignedIn();
 
   const [status, setStatus] = useState<OrderStatus | undefined>(undefined);
@@ -151,7 +156,7 @@ export default function OrdersScreen() {
                       label={t('ordering.payNow')}
                       size="sm"
                       fullWidth={false}
-                      onPress={() => openCheckout(item.payment!.checkout_url!)}
+                      onPress={() => void payNow(item.payment!.checkout_url!)}
                     />
                   ) : null
                 }

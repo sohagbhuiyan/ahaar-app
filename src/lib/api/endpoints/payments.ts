@@ -40,6 +40,8 @@ export async function getPayment(id: number | string): Promise<Payment> {
  * orders only, `manual` is "bKash / Nagad" arranged on WhatsApp.
  */
 export interface PaymentMethods {
+  /** Moyasar hosted card page. Only offered while `enabled`. */
+  moyasar: { enabled: boolean; gateway: string; label: string; mode: 'test' | 'live' };
   card: { enabled: boolean };
   cash: { enabled: boolean; max_amount: string | null; subscriptions: boolean };
   manual: {
@@ -55,4 +57,14 @@ export interface PaymentMethods {
 export async function getPaymentMethods(): Promise<PaymentMethods> {
   const { data } = await apiClient.get<ApiEnvelope<PaymentMethods>>('/payment-methods');
   return unwrap(data);
+}
+
+/**
+ * POST /payments/{id}/retry — a new attempt at a failed card payment. Returns
+ * the NEW payment with its own `checkout_url`; the order or plan now points at
+ * it, so callers refetch that record afterwards.
+ */
+export async function retryPayment(id: number | string): Promise<Payment> {
+  const { data } = await apiClient.post<ApiEnvelope<Raw>>(`/payments/${id}/retry`);
+  return normalizePayment(unwrap(data));
 }

@@ -24,6 +24,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     paid_at: null,
     created_at: '',
     manual: manualInfo,
+    can_retry: false,
     ...overrides,
   };
 }

@@ -11,17 +11,35 @@ import {
   DayStrip,
   NextCycleCard,
   OfflineBanner,
+  PaymentMethodPicker,
   ScreenHeader,
 } from '@/components/shared';
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
-import { Button, Card, Checkbox, EmptyState, ErrorState, InlineError, Separator, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorState, InlineError, Separator, Skeleton } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
 import type { NextCycle, Subscription } from '@/lib/api/types/subscription';
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import { useFormatters } from '@/lib/i18n/format';
 import { uuidV4 } from '@/lib/id';
-import { isPayable, MANUAL_GATEWAY, openCheckout, openWhatsApp } from '@/lib/payments';
-import { useAddresses, usePaymentMethods, useProfile, useRenewal, useRenewSubscription } from '@/lib/query/hooks';
+import {
+  checkoutGateway,
+  effectiveMethod,
+  isCashAllowedForAmount,
+  isPayable,
+  MANUAL_GATEWAY,
+  openWhatsApp,
+  paymentOptions,
+  paymentResultHref,
+  type PayMethod,
+} from '@/lib/payments';
+import {
+  useAddresses,
+  useOpenCheckout,
+  usePaymentMethods,
+  useProfile,
+  useRenewal,
+  useRenewSubscription,
+} from '@/lib/query/hooks';
 import { blockedKey, renewalRefusal } from '@/lib/renewal';
 import { cn, formatLongDate, formatMoney } from '@/lib/utils';
 
@@ -37,8 +55,8 @@ const RESTART_DAYS = 21;
  * the pay-before deadline come from the server, which recomputes them for the
  * chosen plan: nothing here is derived from the calendar.
  *
- * Paid like buying a plan: card (the default gateway) or bKash / Nagad over
- * WhatsApp, never cash. A second renewal is refused by the server (409
+ * Paid like buying a plan: card (Moyasar), cash on delivery, or bKash / Nagad
+ * over WhatsApp. A second renewal is refused by the server (409
  * `renewal_exists`); the one already open is shown instead.
  */
 export default function RenewPlanScreen() {
@@ -65,10 +83,8 @@ export default function RenewPlanScreen() {
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
 
   const { data: paymentMethods } = usePaymentMethods();
-  const manualOffered = !!paymentMethods?.manual.enabled && paymentMethods.manual.subscriptions;
-  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
-  const [payManual, setPayManual] = useState(false);
-  const useManual = payManual && manualOffered;
+  const [picked, setPicked] = useState<PayMethod | null>('card');
+  const openCheckout = useOpenCheckout();
 
   if (isLoading) {
     return (
@@ -135,10 +151,20 @@ export default function RenewPlanScreen() {
   const blockedByDues = !!holdNotice || refusal?.kind === 'dues_outstanding';
   const canSubmit = !!startDate && !!selected && !renew.isPending && !isFetching && !blockedByDues;
 
+  const options = paymentOptions({
+    methods: paymentMethods,
+    product: 'subscription',
+    amount: ctx.price,
+    cashOverLimit: !isCashAllowedForAmount(ctx.price),
+    cashRestricted: !!profile?.account_standing?.cash_blocked,
+  });
+  const chosen = effectiveMethod(picked, options);
+
   const submit = () => {
     if (!canSubmit) return;
     setSubmitError(null);
     setRefusal(null);
+    const gateway = checkoutGateway(chosen, 'subscription') as 'moyasar' | 'cash' | 'manual' | undefined;
 
     renew.mutate(
       {
@@ -146,7 +172,7 @@ export default function RenewPlanScreen() {
           plan_id: ctx.selected_plan_id ?? undefined,
           address_id: effectiveAddressId,
           ...(ctx.restart && startDate !== minStart ? { start_date: startDate } : {}),
-          ...(useManual ? { gateway: MANUAL_GATEWAY as 'manual' } : {}),
+          ...(gateway ? { gateway } : {}),
         },
         idempotencyKey,
       },
@@ -161,7 +187,11 @@ export default function RenewPlanScreen() {
             return;
           }
           if (isPayable(renewal.payment)) {
-            await openCheckout(renewal.payment.checkout_url);
+            const paymentId = await openCheckout(renewal.payment.checkout_url);
+            if (paymentId !== null) {
+              router.replace(paymentResultHref(paymentId));
+              return;
+            }
           } else {
             toast.success(
               ctx.restart
@@ -284,14 +314,12 @@ export default function RenewPlanScreen() {
         </View>
 
         {/* 4 — Payment: card by default; bKash / Nagad when offered. */}
-        {manualOffered ? (
+        {options.length > 0 ? (
           <View className="mt-6 px-5">
-            <Checkbox
-              checked={useManual}
-              onChange={setPayManual}
-              label={t('ordering.manual.label', { method: manualLabel })}
-              description={t('account.renewal.manualHint')}
-            />
+            <Text className="mb-3 text-sm font-bold text-text-primary">
+              {t('ordering.order.howToPay')}
+            </Text>
+            <PaymentMethodPicker options={options} value={chosen} onChange={setPicked} />
           </View>
         ) : null}
 

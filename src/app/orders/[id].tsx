@@ -29,13 +29,14 @@ import type { OrderStatus } from '@/lib/api/types/order';
 import {
   isAwaitingCash,
   isPayable,
-  openCheckout,
   paymentMethodLabel,
+  paymentResultHref,
   paymentStatusLabel,
   paymentStatusTone,
 } from '@/lib/payments';
 import {
   useCancelOrder,
+  useOpenCheckout,
   useDeliverySlotMap,
   useOrder,
   useOrderTracking,
@@ -72,6 +73,11 @@ const TYPE_LABEL: Record<string, string> = {
 export default function OrderDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const openCheckout = useOpenCheckout();
+  const payNow = async (url: string) => {
+    const paymentId = await openCheckout(url);
+    if (paymentId !== null) router.push(paymentResultHref(paymentId));
+  };
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const { data: order, isLoading, isFetching, isError, error, refetch } = useOrder(id);
@@ -342,7 +348,7 @@ export default function OrderDetailScreen() {
             <Button
               label={t('ordering.payNow')}
               size="lg"
-              onPress={() => openCheckout(order.payment!.checkout_url!)}
+              onPress={() => void payNow(order.payment!.checkout_url!)}
             />
           ) : null}
 

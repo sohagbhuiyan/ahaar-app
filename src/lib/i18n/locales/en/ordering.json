@@ -240,5 +240,52 @@
     "extrasPlaced": "Extras reserved — pay on WhatsApp to add them to your meal",
     "guestPlaced": "Guest portions reserved — pay on WhatsApp to add them to your meal",
     "placeNoAmount": "Place order · pay on WhatsApp"
+  },
+  "paymentChoice": {
+    "card": {
+      "label": "Pay by card",
+      "hint": "Secure card payment on a hosted page. Your order is confirmed once the payment goes through.",
+      "hintSubscription": "Secure card payment on a hosted page. Your plan starts once the payment goes through."
+    }
+  },
+  "paymentResult": {
+    "processingTitle": "Confirming your payment",
+    "processingBody": "This usually takes a few seconds. You can keep this screen open.",
+    "successTitle": "Payment received",
+    "successBody": "Thank you. Your order is confirmed and on its way to the kitchen.",
+    "successBodySubscription": "Thank you. Your plan is confirmed.",
+    "viewOrder": "View order",
+    "viewPlan": "View plan",
+    "failedTitle": "Payment did not go through",
+    "failedBody": "The payment was not completed. You can try again or pay another way.",
+    "tryAgain": "Try again",
+    "payAnotherWay": "Pay another way",
+    "retryRefused": "This payment can no longer be tried again. Please pay another way.",
+    "pendingTitle": "Payment not completed yet",
+    "pendingBody": "Your payment has not gone through yet. Pay now to finish it, or pay another way. We will update your order as soon as the payment is confirmed.",
+    "checkAgain": "Check again",
+    "payNow": "Pay now",
+    "otherTitle": "Payment update",
+    "otherBody": "This payment is now marked as {{status}}.",
+    "notFoundTitle": "We could not find that payment",
+    "notFoundBody": "Open your orders to see what you have paid for.",
+    "myOrders": "My orders",
+    "loadError": "We could not load this payment. Check your connection and try again.",
+    "declinedTitle": "Payment not completed",
+    "declinedBody": "Your card was declined. Your order is still waiting: pay again with the same payment link, or pay another way.",
+    "cancelledTitle": "This order was cancelled",
+    "cancelledBody": "Your card payment was not taken for it. Your items are in your basket, so you can choose cash, bKash or Nagad.",
+    "goToCheckout": "Go to checkout",
+    "refundTitle": "We received a payment for a cancelled order",
+    "refundBody": "The payment arrived after this order was cancelled, so the order will not be prepared. The money is held for a refund and our team will process it.",
+    "switchConfirmTitle": "Switch to another way to pay?",
+    "switchConfirmBody": "This order will be cancelled and its items moved to your basket, so you can pay with cash, bKash or Nagad. No card payment will be taken for it.",
+    "switchConfirm": "Cancel order and switch",
+    "switchKeep": "Keep this order",
+    "switchCancelFailed": "We could not cancel this order, so nothing has changed. Please try again.",
+    "switchNothing": "We cannot move this order automatically. Please place a new order from the menu.",
+    "switchCartFailed": "This order was cancelled, but its items could not be loaded into your basket. Please order again from the menu.",
+    "switchSomeSkipped": "{{count}} item(s) from this order could not be carried over.",
+    "switchDone": "Order cancelled. Choose how to pay."
   }
 }

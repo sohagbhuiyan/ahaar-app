@@ -37,7 +37,13 @@ if (!BASE_URL) {
 // eslint-disable-next-line import/no-named-as-default-member
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    // Tells the API a Moyasar hosted-page return should redirect back to this
+    // app (`ahaarapp://payment-result`) rather than the website.
+    'X-Client': 'app',
+  },
   timeout: 15_000,
 });
 
@@ -183,13 +189,16 @@ export function normalizeError(error: AxiosError): ApiError {
   const body = error.response.data as LaravelErrorBody | undefined;
   const code = codeForStatus(status);
 
+  // 503 `reason: gateway_unavailable` is a deliberate, customer-safe sentence
+  // from the API ("Card payment is temporarily unavailable … choose cash or
+  // bKash / Nagad"), not an internal failure, so it is shown as sent.
+  const gatewayDown = status === 503 && body?.reason === 'gateway_unavailable';
+
   // Laravel's own `message` is customer-safe for 4xx (validation summaries,
-  // "Delivery is past cutoff", …). 5xx bodies can leak internals, so those get
-  // a generic string instead.
-  const message =
-    code === 'server' || !body?.message
-      ? fallbackMessage(code)
-      : body.message;
+  // "Delivery is past cutoff", …). Other 5xx bodies can leak internals, so
+  // those get a generic string instead.
+  const trusted = code !== 'server' || gatewayDown;
+  const message = trusted && body?.message ? body.message : fallbackMessage(code);
 
   return {
     message,
@@ -197,8 +206,8 @@ export function normalizeError(error: AxiosError): ApiError {
     code,
     errors: body?.errors,
     reason: body?.reason,
-    // Never a 5xx body (may leak internals).
-    details: code === 'server' ? undefined : (body as Record<string, unknown> | undefined),
+    // Never an untrusted 5xx body (may leak internals).
+    details: trusted ? (body as Record<string, unknown> | undefined) : undefined,
   };
 }
 

@@ -10,12 +10,12 @@ import {
   AddressPicker,
   DayStrip,
   OfflineBanner,
+  PaymentMethodPicker,
   PlanMealsIncluded,
   ScreenHeader,
 } from '@/components/shared';
 import {
   Button,
-  Checkbox,
   Card,
   EmptyState,
   InlineError,
@@ -26,10 +26,21 @@ import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNoti
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import type { Subscription } from '@/lib/api/types/subscription';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
-import { isPayable, MANUAL_GATEWAY, openCheckout, openWhatsApp } from '@/lib/payments';
+import {
+  checkoutGateway,
+  effectiveMethod,
+  isCashAllowedForAmount,
+  isPayable,
+  MANUAL_GATEWAY,
+  openWhatsApp,
+  paymentOptions,
+  paymentResultHref,
+  type PayMethod,
+} from '@/lib/payments';
 import {
   useAddresses,
   useCreateSubscription,
+  useOpenCheckout,
   usePaymentMethods,
   useDeliverySlots,
   useIsSignedIn,
@@ -82,14 +93,21 @@ export default function CheckoutScreen() {
   const [submitError, setSubmitError] = useState<unknown>(null);
   // A confirmed due puts the account on hold: the API refuses the purchase (403 dues_outstanding).
   const { data: profile, refetch: refetchProfile } = useProfile();
-  // bKash / Nagad (WhatsApp, confirmed by staff) instead of the card gateway.
+  // Card (Moyasar), cash on delivery or bKash / Nagad (WhatsApp, confirmed by staff).
   const { data: paymentMethods } = usePaymentMethods();
-  const manualOffered = !!paymentMethods?.manual.enabled && paymentMethods.manual.subscriptions;
-  const manualLabel = paymentMethods?.manual.label ?? 'bKash / Nagad';
-  const [payManual, setPayManual] = useState(false);
-  const useManual = payManual && manualOffered;
+  const [picked, setPicked] = useState<PayMethod | null>('card');
+  const cashRestricted = !!profile?.account_standing?.cash_blocked;
+  const options = paymentOptions({
+    methods: paymentMethods,
+    product: 'subscription',
+    amount: plan?.price ?? 0,
+    cashOverLimit: !isCashAllowedForAmount(plan?.price ?? 0),
+    cashRestricted,
+  });
+  const chosen = effectiveMethod(picked, options);
   const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
+  const openCheckout = useOpenCheckout();
 
   /**
    * `after_or_equal:tomorrow` server-side, so today is never valid however
@@ -177,7 +195,11 @@ export default function CheckoutScreen() {
       // the customer to pay before the subscription screen, which would
       // otherwise show an empty schedule and look broken.
       if (isPayable(subscription.payment)) {
-        await openCheckout(subscription.payment.checkout_url);
+        const paymentId = await openCheckout(subscription.payment.checkout_url);
+        if (paymentId !== null) {
+          router.replace(paymentResultHref(paymentId));
+          return;
+        }
       }
       router.replace({
         pathname: '/subscriptions/[id]',
@@ -213,6 +235,7 @@ export default function CheckoutScreen() {
     if (!canSubmit || !startDate) return;
     setSubmitError(null);
     setRefusal(null);
+    const gateway = checkoutGateway(chosen, 'subscription') as 'moyasar' | 'cash' | 'manual' | undefined;
 
     createSubscription.mutate(
       {
@@ -221,7 +244,7 @@ export default function CheckoutScreen() {
           address_id: effectiveAddressId,
           start_date: startDate,
           // No meal to send: the subscription covers every one the plan serves.
-          ...(useManual ? { gateway: MANUAL_GATEWAY as 'manual' } : {}),
+          ...(gateway ? { gateway } : {}),
         },
         idempotencyKey,
       },
@@ -330,14 +353,12 @@ export default function CheckoutScreen() {
           </Card>
         </View>
 
-        {manualOffered ? (
+        {options.length > 0 ? (
           <View className="mt-6 px-5">
-            <Checkbox
-              checked={useManual}
-              onChange={setPayManual}
-              label={t('ordering.manual.label', { method: manualLabel })}
-              description={t('ordering.manual.hintSubscription')}
-            />
+            <Text className="mb-3 text-sm font-bold text-text-primary">
+              {t('ordering.order.howToPay')}
+            </Text>
+            <PaymentMethodPicker options={options} value={chosen} onChange={setPicked} />
           </View>
         ) : null}
 

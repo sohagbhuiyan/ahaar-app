@@ -32,6 +32,7 @@ export { AddonPicker, type AddonSelection } from './AddonPicker';
 export { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 export { OfflineBanner } from './OfflineBanner';
 export { CashOnDeliveryCheckbox } from './CashOnDeliveryCheckbox';
+export { PaymentMethodPicker } from './PaymentMethodPicker';
 export { ManualPaymentCard } from './ManualPaymentCard';
 export { NextCycleCard } from './NextCycleCard';
 export { RenewPromptCard } from './RenewPromptCard';
