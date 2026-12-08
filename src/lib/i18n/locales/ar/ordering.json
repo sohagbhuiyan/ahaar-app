@@ -1,5 +1,6 @@
 {
   "browseMenu": "تصفّح القائمة",
+  "choosePaymentMethod": "اختر طريقة الدفع أولاً.",
   "payNow": "ادفع الآن",
   "payAmount": "ادفع {{amount}}",
   "paidRefresh": "دفعتُ — حدّث الصفحة",

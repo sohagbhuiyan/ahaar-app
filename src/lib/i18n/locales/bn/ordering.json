@@ -1,6 +1,7 @@
 {
   "browseMenu": "মেনু দেখুন",
   "payNow": "এখনই পেমেন্ট করুন",
+  "choosePaymentMethod": "আগে পেমেন্টের উপায় বেছে নিন।",
   "payAmount": "{{amount}} পেমেন্ট করুন",
   "paidRefresh": "পেমেন্ট করেছি — রিফ্রেশ করুন",
   "free": "ফ্রি",

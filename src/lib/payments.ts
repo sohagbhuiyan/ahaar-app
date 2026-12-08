@@ -280,6 +280,20 @@ export function checkoutGateway(
   return MOYASAR_GATEWAY;
 }
 
+/** The gateway a submit must send, or `ok: false` when no method was chosen. */
+export type SubmitGateway = { ok: true; gateway: PaymentGateway } | { ok: false };
+
+/**
+ * For every checkout submit. With no method chosen the screen must stop and say so: a
+ * request with no gateway would be left to the server's default gateway, and that
+ * default is never the customer's choice.
+ */
+export function submitGateway(method: PayMethod | null, product: PayProduct): SubmitGateway {
+  if (method === null) return { ok: false };
+  const gateway = checkoutGateway(method, product);
+  return gateway === undefined ? { ok: false } : { ok: true, gateway };
+}
+
 /**
  * The payment id carried by the return deep link, or `null` for any other URL.
  *

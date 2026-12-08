@@ -1,5 +1,6 @@
 {
   "browseMenu": "Browse the menu",
+  "choosePaymentMethod": "Choose how to pay first.",
   "payNow": "Pay now",
   "payAmount": "Pay {{amount}}",
   "paidRefresh": "I've paid — refresh",

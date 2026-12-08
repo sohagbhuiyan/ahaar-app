@@ -22,7 +22,7 @@ import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import { useFormatters } from '@/lib/i18n/format';
 import { uuidV4 } from '@/lib/id';
 import {
-  checkoutGateway,
+  submitGateway,
   effectiveMethod,
   isCashAllowedForAmount,
   isPayable,
@@ -164,7 +164,12 @@ export default function RenewPlanScreen() {
     if (!canSubmit) return;
     setSubmitError(null);
     setRefusal(null);
-    const gateway = checkoutGateway(chosen, 'subscription') as 'moyasar' | 'cash' | 'manual' | undefined;
+    // Never submit without a chosen method: the server would fall back to its default.
+    const choice = submitGateway(chosen, 'subscription');
+    if (!choice.ok) {
+      setSubmitError(t('ordering.choosePaymentMethod'));
+      return;
+    }
 
     renew.mutate(
       {
@@ -172,7 +177,7 @@ export default function RenewPlanScreen() {
           plan_id: ctx.selected_plan_id ?? undefined,
           address_id: effectiveAddressId,
           ...(ctx.restart && startDate !== minStart ? { start_date: startDate } : {}),
-          ...(gateway ? { gateway } : {}),
+          gateway: choice.gateway as 'moyasar' | 'cash' | 'manual',
         },
         idempotencyKey,
       },

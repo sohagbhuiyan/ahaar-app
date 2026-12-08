@@ -27,7 +27,7 @@ import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import type { SubscriptionPurchase } from '@/lib/api/endpoints/subscriptions';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import {
-  checkoutGateway,
+  submitGateway,
   effectiveMethod,
   isCashAllowedForAmount,
   MANUAL_GATEWAY,
@@ -231,7 +231,12 @@ export default function CheckoutScreen() {
     if (!canSubmit || !startDate) return;
     setSubmitError(null);
     setRefusal(null);
-    const gateway = checkoutGateway(chosen, 'subscription') as 'moyasar' | 'cash' | 'manual' | undefined;
+    // Never submit without a chosen method: the server would fall back to its default.
+    const choice = submitGateway(chosen, 'subscription');
+    if (!choice.ok) {
+      setSubmitError(t('ordering.choosePaymentMethod'));
+      return;
+    }
 
     createSubscription.mutate(
       {
@@ -240,7 +245,7 @@ export default function CheckoutScreen() {
           address_id: effectiveAddressId,
           start_date: startDate,
           // No meal to send: the subscription covers every one the plan serves.
-          ...(gateway ? { gateway } : {}),
+          gateway: choice.gateway as 'moyasar' | 'cash' | 'manual',
         },
         idempotencyKey,
       },

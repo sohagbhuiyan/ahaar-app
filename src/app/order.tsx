@@ -32,7 +32,7 @@ import type { Order } from '@/lib/api/types/order';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { normalizePhone } from '@/lib/phone';
 import {
-  checkoutGateway,
+  submitGateway,
   effectiveMethod,
   isCashAllowedForAmount,
   openWhatsApp,
@@ -189,7 +189,13 @@ export default function InstantOrderScreen() {
     if (isEmpty) return;
     setSubmitError(null);
     setRefusal(null);
-    const gateway = checkoutGateway(chosen, 'order');
+    // Never submit without a chosen method: the server would fall back to its default.
+    const choice = submitGateway(chosen, 'order');
+    if (!choice.ok) {
+      setSubmitError(t('ordering.choosePaymentMethod'));
+      return;
+    }
+    const gateway = choice.gateway;
 
     // Same rule as the API's `App\Support\Phone`; sent as E.164.
     const e164 = normalizePhone(phone);
@@ -210,8 +216,7 @@ export default function InstantOrderScreen() {
           address_id: effectiveAddressId,
           expected_total: total,
           ...(needsPhone && e164 ? { phone: e164 } : {}),
-          // Omitted when no method is offered, so the API uses its default gateway.
-          ...(gateway ? { gateway } : {}),
+          gateway,
         },
         idempotencyKey: attemptKey.current,
       },

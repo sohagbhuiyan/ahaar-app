@@ -126,9 +126,12 @@ export function InlineError({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const message = isApiError(error)
-    ? error.message
-    : t('common.states.errorRetry');
+  // A plain string is a message the screen already has in the user's language.
+  const message = typeof error === 'string'
+    ? error
+    : isApiError(error)
+      ? error.message
+      : t('common.states.errorRetry');
 
   return (
     <View
