@@ -12,7 +12,18 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import * as paymentsApi from '../../api/endpoints/payments';
 import type { Paginated } from '../../api/types/common';
 import type { Payment } from '../../api/types/order';
-import { openCheckout, PAYMENT_POLL_WINDOW_MS, paymentPollInterval } from '../../payments';
+import * as WebBrowser from 'expo-web-browser';
+
+import { useChooseCard } from '../../../components/shared/CardChoiceSheet';
+import type { CardOutcome } from '../../savedCards';
+import { nextAfterChoice } from '../../savedCards';
+import {
+  openCheckout,
+  PAYMENT_POLL_WINDOW_MS,
+  PAYMENT_RETURN_URL,
+  paymentIdFromCheckout,
+  paymentPollInterval,
+} from '../../payments';
 import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
 
@@ -61,18 +72,50 @@ function invalidatePaymentRoots(queryClient: ReturnType<typeof useQueryClient>) 
 }
 
 /**
- * Open a checkout page, then refresh everything it can change. Resolves with
- * the payment id from the return redirect, or `null` (see `openCheckout`).
+ * Pay a checkout, then refresh everything it can change. Resolves with the
+ * payment id to show on the result screen, or null when the customer backed out.
+ *
+ * Asks the saved-card picker first when it is mounted:
+ *  - a saved card is charged by the API; if the bank needs to confirm, its page
+ *    opens in an auth session and the return lands on the result screen;
+ *  - a new card opens the hosted page, with "save this card" if the customer ticked it.
  */
 export function useOpenCheckout() {
   const queryClient = useQueryClient();
+  const chooseCard = useChooseCard();
+
   return useCallback(
     async (url: string) => {
-      const paymentId = await openCheckout(url);
+      const paymentId = paymentIdFromCheckout(url);
+      if (paymentId === null) {
+        // Not a payment link: nothing to choose; openCheckout decides (it returns null for these).
+        const result = await openCheckout(url, { save: false });
+        invalidatePaymentRoots(queryClient);
+        return result;
+      }
+
+      // No picker mounted: the hosted page, as before, with no save.
+      const outcome: CardOutcome | null = chooseCard
+        ? await chooseCard(paymentId)
+        : { kind: 'new', save: false };
+      if (outcome === null) return null;
+
+      const next = nextAfterChoice(outcome);
+      let result: number | null;
+      if (next.action === 'challenge') {
+        // The bank's page; the redirect (or the customer closing it) both lead to the result screen.
+        await WebBrowser.openAuthSessionAsync(next.url, PAYMENT_RETURN_URL);
+        result = paymentId;
+      } else if (next.action === 'done') {
+        result = paymentId;
+      } else {
+        result = await openCheckout(url, { save: next.save });
+      }
+
       invalidatePaymentRoots(queryClient);
-      return paymentId;
+      return result;
     },
-    [queryClient],
+    [queryClient, chooseCard],
   );
 }
 

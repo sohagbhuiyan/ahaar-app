@@ -1,0 +1,22 @@
+{
+  "title": "How would you like to pay?",
+  "subtitle": "Pick a saved card, or use a new one.",
+  "cardLine": "{{brand}} ending in {{last}}",
+  "expires": "Expires {{expiry}}",
+  "expired": "Expired",
+  "default": "Default",
+  "setDefault": "Set as default",
+  "remove": "Remove",
+  "removeTitle": "Remove this card?",
+  "removeBody": "{{brand}} ending in {{last}} will be removed from your account.",
+  "newCard": "Use a new card",
+  "save": "Save this card for future payments",
+  "saveHint": "Kept only if the payment goes through. You can remove it any time.",
+  "cvc": "Security code (CVC)",
+  "cvcHint": "Only if your bank asks for it. It goes to the payment provider and is never kept.",
+  "pay": "Pay {{amount}}",
+  "payHint": "Pays with the card you selected",
+  "cancel": "Cancel",
+  "empty": "You have no saved cards yet.",
+  "loadFailed": "Your saved cards could not be loaded. You can still pay with a new card."
+}

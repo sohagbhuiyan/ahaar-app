@@ -22,6 +22,7 @@ import i18n from './i18n';
 import { colors } from './theme';
 import { formatMoney } from './utils';
 import { createPayLink } from './api/endpoints/payments';
+import { withSaveFlag } from './savedCards';
 import type { PaymentMethods } from './api/endpoints/payments';
 import type { Payment, PaymentGateway, PaymentStatus } from './api/types/order';
 
@@ -438,13 +439,16 @@ export function paymentIdFromCheckout(url: string | null | undefined): number | 
  * not be opened. Asks the API for a pay link first, so the browser gets a ticket
  * rather than needing a website session.
  */
-export async function openCheckout(checkoutUrl: string): Promise<number | null> {
+export async function openCheckout(
+  checkoutUrl: string,
+  options: { save?: boolean } = {},
+): Promise<number | null> {
   const paymentId = paymentIdFromCheckout(checkoutUrl);
   if (paymentId === null) return null;
 
   let url: string;
   try {
-    url = await createPayLink(paymentId);
+    url = withSaveFlag(await createPayLink(paymentId), options.save === true);
   } catch {
     return null;
   }

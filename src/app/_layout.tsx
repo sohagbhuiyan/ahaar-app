@@ -10,6 +10,7 @@ import { Toaster } from "sonner-native";
 
 import { AnimatedSplash } from "@/components/shared/AnimatedSplash";
 import { AuthGate } from "@/components/shared/AuthGate";
+import { CardChoiceProvider } from "@/components/shared/CardChoiceSheet";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { LanguageSync } from "@/components/shared/LanguageSync";
 import { LocationSync } from "@/components/shared/LocationSync";
@@ -117,6 +118,7 @@ function RootLayout() {
               content can read server state, and around the stack so a sheet
               draws above whichever screen opened it. */}
           <BottomSheetModalProvider>
+            <CardChoiceProvider>
             {/* Outside `AuthGate`: the welcome tour is shown before any
                 question of who is signed in, and neither gate can see a route
                 the other cares about. */}
@@ -212,6 +214,7 @@ function RootLayout() {
                 a push into fresh data + an in-app toast, and opens the
                 order or meal a tapped notification is about. */}
             <PushNotifications />
+                      </CardChoiceProvider>
           </BottomSheetModalProvider>
 
           {/* Global mutation feedback. Matches the web app's `sonner` usage so

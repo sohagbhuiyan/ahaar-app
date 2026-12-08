@@ -94,6 +94,11 @@ export {
   type SaveLocationResult,
 } from './useLocation';
 export {
+  useDeleteSavedCard,
+  useSavedCards,
+  useSetDefaultCard,
+} from './useSavedCards';
+export {
   usePaymentMethods,
   usePaymentStatus,
   usePayments,

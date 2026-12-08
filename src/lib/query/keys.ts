@@ -162,6 +162,12 @@ export const queryKeys = {
     methods: () => ['payment-methods'] as const,
   },
 
+  /** The customer's kept cards (no tokens; see api/endpoints/savedCards). */
+  savedCards: {
+    all: () => ['saved-cards'] as const,
+    list: () => ['saved-cards', 'list'] as const,
+  },
+
   profile: {
     all: () => ['profile'] as const,
     me: () => ['profile', 'me'] as const,

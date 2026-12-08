@@ -225,7 +225,7 @@ describe('renew screen', () => {
     expect(id).toBe('10');
     expect(payload).toEqual({ plan_id: 1, address_id: 5, gateway: 'moyasar' });
     expect(key).toMatch(/^renew-10-/);
-    await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('https://pay.test/3'));
+    await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('https://pay.test/3', { save: false }));
     // Backed out at the gateway: nothing was bought, so the customer stays to try again.
     expect(mockReplace).not.toHaveBeenCalled();
   });
