@@ -98,7 +98,7 @@ describe('useDeviceLocation', () => {
   it('falls back to the last known position when a fresh fix takes too long', async () => {
     mocked.getForegroundPermissionsAsync.mockResolvedValueOnce(permission(true));
     mocked.getCurrentPositionAsync.mockImplementationOnce(() => new Promise(() => {}));
-    mocked.getLastKnownPositionAsync.mockResolvedValueOnce(fix(24.69, 46.685));
+    mocked.getLastKnownPositionAsync.mockResolvedValueOnce(fix(21.5433, 39.1728));
     mocked.reverseGeocodeAsync.mockResolvedValueOnce([
       geocoded({
         streetNumber: '12',
@@ -118,8 +118,8 @@ describe('useDeviceLocation', () => {
       area: 'Al Olaya',
       city: 'Riyadh',
       country: 'SA',
-      lat: 24.69,
-      lng: 46.685,
+      lat: 21.5433,
+      lng: 39.1728,
     });
   });
 
@@ -138,12 +138,12 @@ describe('useDeviceLocation', () => {
 
   it('uses the Ahaar API’s answer when it has one, marked as a GPS pick', async () => {
     mocked.getForegroundPermissionsAsync.mockResolvedValueOnce(permission(true));
-    mocked.getCurrentPositionAsync.mockResolvedValueOnce(fix(24.6948, 46.6853));
+    mocked.getCurrentPositionAsync.mockResolvedValueOnce(fix(21.5434, 39.1729));
     geo.reverseGeocode.mockResolvedValueOnce({
       place_id: 'ChIJ', country_code: 'SA', country_name: 'Saudi Arabia', supported: true, name: null,
       building_number: '8228', street: 'King Fahd Road', line1: '8228 King Fahd Road', area: 'Al Olaya',
       city: 'Riyadh', region: 'Riyadh Province', postal_code: '12211',
-      formatted: '8228 King Fahd Road, Al Olaya, Riyadh 12211', lat: 24.6948, lng: 46.6853,
+      formatted: '8228 King Fahd Road, Al Olaya, Riyadh 12211', lat: 21.5434, lng: 39.1729,
     });
 
     const { hook } = await locateWith();
@@ -181,7 +181,7 @@ describe('useDeviceLocation', () => {
     const { hook, outcome } = await locateWith();
 
     expect(outcome?.status).toBe('outside_area');
-    expect(hook.result.current.message).toMatch(/we serve Saudi Arabia/);
+    expect(hook.result.current.message).toMatch(/only in Jeddah and Dhaka/);
     expect(hook.result.current.draft).toMatchObject({ country: 'AE', lat: 25.2048 });
   });
 

@@ -135,7 +135,7 @@
     "deniedSettings": "Location access is turned off for Ahaar in your phone’s settings.",
     "servicesOff": "Location is switched off on your phone.",
     "unavailable": "We couldn’t find your position just now.",
-    "outsideArea": "Ahaar doesn’t deliver where you are yet — we serve Saudi Arabia.",
+    "outsideArea": "We deliver only in Jeddah and Dhaka right now. Please pick a pin in one of those cities.",
     "noStreet": "We found your position but couldn’t look up the street — please add your address.",
     "failed": "Something went wrong while finding your location."
   },

@@ -21,7 +21,7 @@ import i18n from './i18n';
 
 import { colors } from './theme';
 import { formatMoney } from './utils';
-import { createPayLink } from './api/endpoints/payments';
+import { createPayLink, getPayment } from './api/endpoints/payments';
 import { withSaveFlag } from './savedCards';
 import type { PaymentMethods } from './api/endpoints/payments';
 import type { Payment, PaymentGateway, PaymentStatus } from './api/types/order';
@@ -449,8 +449,9 @@ export function paymentIdFromCheckout(url: string | null | undefined): number | 
 
 /**
  * Open the hosted card page for a payment and resolve with the payment id the
- * return landed on, or null when the customer closed the sheet or the page could
- * not be opened. Asks the API for a pay link first, so the browser gets a ticket
+ * return landed on (or this payment's id when the sheet closed without a return
+ * but the server shows it was paid or attempted), or null when the customer
+ * closed the sheet without paying or the page could not be opened. Asks the API for a pay link first, so the browser gets a ticket
  * rather than needing a website session.
  */
 export async function openCheckout(
@@ -467,13 +468,54 @@ export async function openCheckout(
     return null;
   }
 
-  const result = await WebBrowser.openAuthSessionAsync(url, PAYMENT_RETURN_URL, {
-    // Match the app chrome so the hand-off doesn't look like leaving Ahaar.
-    toolbarColor: colors.surface.DEFAULT,
-    controlsColor: colors.brand[500],
-  });
-  if (result.type !== 'success') return null;
-  return parsePaymentReturn(result.url);
+  let returned: number | null = null;
+  try {
+    const result = await WebBrowser.openAuthSessionAsync(url, PAYMENT_RETURN_URL, {
+      // Match the app chrome so the hand-off doesn't look like leaving Ahaar.
+      toolbarColor: colors.surface.DEFAULT,
+      controlsColor: colors.brand[500],
+    });
+    if (result.type === 'success') returned = parsePaymentReturn(result.url);
+  } catch {
+    // The sheet failed to report back; the server still knows what happened.
+  }
+  if (returned !== null) return returned;
+
+  // The sheet closed without bringing the customer back through
+  // `ahaarapp://payment-result` (some Android browsers drop that redirect, or the
+  // customer closed it right after paying). The card may still have been paid:
+  // ask the server, so a paid order is never shown as "nothing happened".
+  return (await paymentMovedOn(paymentId)) ? paymentId : null;
+}
+
+/** How often, and how many times, to ask after a sheet closed without a return. */
+export const CLOSED_SHEET_CHECK_DELAY_MS = 2_000;
+export const CLOSED_SHEET_CHECKS = 3;
+
+/**
+ * Whether anything happened to a payment after its card page was closed:
+ * settled, failed, or a card attempt recorded. False only when it is still
+ * waiting untouched (the customer closed the page without paying), or the
+ * server could not be reached. Asks a few times, because Moyasar's webhook
+ * can land a moment after the sheet closes.
+ */
+export async function paymentMovedOn(
+  paymentId: number,
+  options: { checks?: number; delayMs?: number } = {},
+): Promise<boolean> {
+  const checks = options.checks ?? CLOSED_SHEET_CHECKS;
+  const delayMs = options.delayMs ?? CLOSED_SHEET_CHECK_DELAY_MS;
+
+  for (let i = 0; i < checks; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    try {
+      const payment = await getPayment(paymentId);
+      if (payment.status !== 'pending' || Boolean(payment.last_attempt)) return true;
+    } catch {
+      // Offline for a moment: try again, then leave it to the order screens.
+    }
+  }
+  return false;
 }
 
 /** The gateway name the API uses for bKash / Nagad (arranged on WhatsApp). */

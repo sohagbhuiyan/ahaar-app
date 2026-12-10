@@ -160,15 +160,34 @@ export function detectCountry(lat: number, lng: number): CountryCode | null {
  * one, the boxes when only coordinates are known, and `true` with nothing to
  * judge by (a typed address — the form only offers served countries).
  */
+/**
+ * Cities Ahaar delivers to, decided by the delivery pin. Mirrors `config/service_area.php`
+ * on the backend, which is the authority: the server refuses an order outside these boxes.
+ * Dhaka is for development and testing; set `enabled` to false to switch it off here too.
+ */
+export const SERVICE_CITIES = [
+  { key: 'jeddah', name: 'Jeddah', country: 'SA', enabled: true, bbox: [21.3904, 21.7104, 39.0142, 39.3342] },
+  { key: 'dhaka', name: 'Dhaka', country: 'BD', enabled: true, bbox: [23.6044, 23.9244, 90.229, 90.549] },
+] as const;
+
+/** The supported city containing this pin, or null when it is outside all of them. */
+export function serviceCityFor(lat: number | null | undefined, lng: number | null | undefined): string | null {
+  if (lat == null || lng == null) return null;
+  for (const city of SERVICE_CITIES) {
+    if (!city.enabled) continue;
+    const [minLat, maxLat, minLng, maxLng] = city.bbox;
+    if (lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng) return city.key;
+  }
+  return null;
+}
+
+/** Whether a place can be ordered to: its pin must be inside a supported city. No pin, no order. */
 export function isInServiceArea(place: {
   country?: string | null;
   lat?: number | null;
   lng?: number | null;
 }): boolean {
-  const country = place.country?.trim();
-  if (country) return isSupportedCountry(country);
-  if (place.lat != null && place.lng != null) return detectCountry(place.lat, place.lng) !== null;
-  return true;
+  return serviceCityFor(place.lat, place.lng) !== null;
 }
 
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';

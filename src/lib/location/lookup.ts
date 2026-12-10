@@ -38,7 +38,7 @@ export function lookupFromPlace(place: GeoPlace, source: LocationSource): PlaceL
   const draft = draftFromPlace(place, source);
   return {
     draft,
-    supported: place.supported,
+    supported: isInServiceArea({ country: place.country_code, lat: place.lat, lng: place.lng }),
     country: place.country_code,
     countryName: place.country_name ?? (isSupportedCountry(place.country_code) ? countryRules(place.country_code).name : null),
     found: Boolean(place.line1 || place.city),

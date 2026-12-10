@@ -21,18 +21,16 @@ describe('country rules', () => {
     expect(normalizeShortAddress('rrrd ٢٩٢٩')).toBe('RRRD2929');
   });
 
-  it('detects the country from the pin, and serves Saudi Arabia and Bangladesh only', () => {
-    expect(detectCountry(24.7136, 46.6753)).toBe('SA'); // Riyadh
-    expect(detectCountry(23.8103, 90.4125)).toBe('BD'); // Dhaka
-    expect(detectCountry(51.5072, -0.1276)).toBeNull(); // London
-
-    expect(isInServiceArea({ country: 'sa' })).toBe(true);
-    expect(isInServiceArea({ country: 'BD' })).toBe(true);
-    // Dubai sits inside Saudi Arabia's generous box; the lookup's country wins.
+  it('serves only the pins inside Jeddah and Dhaka, never a country name alone', () => {
+    expect(isInServiceArea({ lat: 21.5433, lng: 39.1728 })).toBe(true); // Jeddah
+    expect(isInServiceArea({ lat: 23.8103, lng: 90.4125 })).toBe(true); // Dhaka (testing)
+    expect(isInServiceArea({ lat: 24.7136, lng: 46.6753 })).toBe(false); // Riyadh
+    expect(isInServiceArea({ lat: 26.4207, lng: 50.0888 })).toBe(false); // Dammam
+    expect(isInServiceArea({ country: 'SA' })).toBe(false); // a country alone is not a delivery pin
+    expect(isInServiceArea({ country: 'BD' })).toBe(false);
     expect(isInServiceArea({ country: 'AE', lat: 25.2048, lng: 55.2708 })).toBe(false);
-    expect(isInServiceArea({ lat: 21.5433, lng: 39.1728 })).toBe(true); // Jeddah, no country
     expect(isInServiceArea({ lat: 51.5072, lng: -0.1276 })).toBe(false);
-    expect(isInServiceArea({})).toBe(true);
+    expect(isInServiceArea({})).toBe(false);
   });
 
   it('knows each country’s address shape', () => {
