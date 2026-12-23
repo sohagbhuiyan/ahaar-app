@@ -18,8 +18,10 @@ import { isApiError } from '@/lib/api/types/common';
 import { uuidV4 } from '@/lib/id';
 import type { Order } from '@/lib/api/types/order';
 import {
+  chargedTotal,
   MANUAL_GATEWAY,
   MOYASAR_GATEWAY,
+  orderPaymentFee,
   openWhatsApp,
   paymentResultHref,
 } from '@/lib/payments';
@@ -54,6 +56,8 @@ function usePaymentChoice() {
   return {
     manualOffered,
     manualLabel,
+    /** The flat card processing fee the server adds once to an order paid by card. */
+    cardFee: orderPaymentFee('card', null, methods?.moyasar?.order_fee),
     /** What was ticked, with bKash dropped if it has since been switched off. */
     pay: pay === 'manual' && !manualOffered ? 'card' : pay,
     chooseManual: (next: boolean) => setPay(next ? 'manual' : 'card'),
@@ -266,7 +270,10 @@ export function ExtraOrderSheet({
               ? t('ordering.addons.addExtras')
               : useManual
                 ? t('ordering.manual.place', { amount: formatMoney(total) })
-                : t('ordering.extras.addAmount', { amount: formatMoney(total) })
+                : t('ordering.extras.addAmount', {
+                    // Card: the server adds its processing fee once; shown so the label matches the charge.
+                    amount: formatMoney(chargedTotal(total, payment.cardFee)),
+                  })
           }
           size="lg"
           loading={createExtra.isPending}

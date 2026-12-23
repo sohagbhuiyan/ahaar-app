@@ -296,6 +296,12 @@ export default function OrderDetailScreen() {
                 value={formatMoney(order.delivery_fee)}
               />
             ) : null}
+            {(order.payment_fee ?? 0) > 0 ? (
+              <Row
+                label={t('ordering.orderDetail.paymentFee')}
+                value={formatMoney(order.payment_fee ?? 0)}
+              />
+            ) : null}
             <Row
               label={t('ordering.taxIncluded')}
               value={formatMoney(order.tax_amount)}

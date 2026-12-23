@@ -133,7 +133,8 @@
     "cancelConfirm": "Cancel order",
     "keep": "Keep it",
     "deliveryFee": "Delivery",
-    "notes": "Note"
+    "notes": "Note",
+    "paymentFee": "Card processing fee"
   },
   "payments": {
     "title": "Payments",
@@ -220,7 +221,9 @@
     "phoneHint": "The rider calls this number if they need you.",
     "phoneInvalid": "Enter a valid phone number.",
     "goneOne": "{{name}} is no longer available. Remove it to place your order.",
-    "goneMany": "{{names}} are no longer available. Remove them to place your order."
+    "goneMany": "{{names}} are no longer available. Remove them to place your order.",
+    "cardFee": "Card processing fee",
+    "cardFeeHint": "+{{amount}} card processing fee, once per order"
   },
   "manual": {
     "label": "Pay with {{method}}",

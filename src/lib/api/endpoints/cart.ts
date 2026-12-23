@@ -33,7 +33,12 @@ export interface ServerCart {
   item_count: number;
   subtotal: number;
   delivery_fee: number;
+  /** What cash on delivery and bKash / Nagad pay. */
   total: number;
+  /** The flat card processing fee, added once when paying by card (server-priced). */
+  card_fee?: number;
+  /** total + card_fee: what a card payment charges. */
+  card_total?: number;
   has_unavailable: boolean;
   /** COD is the only payment; a rider carries at most this. null = no ceiling. */
   cash_limit: number | null;
@@ -83,6 +88,7 @@ export function normalizeCart(raw: Raw | undefined | null): ServerCart {
     subtotal: num(raw?.subtotal),
     delivery_fee: num(raw?.delivery_fee),
     total: num(raw?.total),
+    ...(raw?.card_fee != null ? { card_fee: num(raw.card_fee), card_total: num(raw.card_total) } : {}),
     has_unavailable: Boolean(raw?.has_unavailable),
     cash_limit: raw?.cash_limit != null ? num(raw.cash_limit) : null,
     exceeds_cash_limit: Boolean(raw?.exceeds_cash_limit),

@@ -280,6 +280,30 @@ export function checkoutGateway(
   return MOYASAR_GATEWAY;
 }
 
+/**
+ * The card processing fee for this order, as the server priced it.
+ *
+ * Card (always Moyasar in the app) adds a flat fee once per order; cash on delivery
+ * and bKash / Nagad add nothing. The cart's `card_fee` is preferred; before the
+ * cart is priced, `/payment-methods` says what the fee is. Display only: the
+ * server puts the fee into the amount Moyasar charges and into the order itself.
+ */
+export function orderPaymentFee(
+  method: PayMethod | null,
+  cart: { card_fee?: number } | null | undefined,
+  orderFee?: string | number | null,
+): number {
+  if (method !== 'card') return 0;
+  const fee = cart?.card_fee ?? Number(orderFee ?? 0);
+  return Number.isFinite(fee) && fee > 0 ? fee : 0;
+}
+
+/** What the customer is charged: the server's card total with the fee, else the food total. */
+export function chargedTotal(total: number, fee: number, cardTotal?: number): number {
+  if (fee <= 0) return total;
+  return cardTotal ?? Math.round((total + fee) * 100) / 100;
+}
+
 /** The gateway a submit must send, or `ok: false` when no method was chosen. */
 export type SubmitGateway = { ok: true; gateway: PaymentGateway } | { ok: false };
 

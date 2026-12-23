@@ -14,6 +14,11 @@ export interface MenuItemCategory {
   id: number;
   name: string;
   slug: string;
+  /**
+   * The category's place on the menu, lower first (fish 100 … drinks 700, see the
+   * backend's MenuPriority). Absent from an older backend: keep the API's order.
+   */
+  sort_order?: number;
 }
 
 /** Standalone category, from `GET /categories` style reads. */

@@ -166,7 +166,7 @@ export function detectCountry(lat: number, lng: number): CountryCode | null {
  * Dhaka is for development and testing; set `enabled` to false to switch it off here too.
  */
 export const SERVICE_CITIES = [
-  { key: 'jeddah', name: 'Jeddah', country: 'SA', enabled: true, bbox: [21.3904, 21.7104, 39.0142, 39.3342] },
+  { key: 'jeddah', name: 'Jeddah', country: 'SA', enabled: true, bbox: [21.2, 22.05, 38.95, 39.4] },
   { key: 'dhaka', name: 'Dhaka', country: 'BD', enabled: true, bbox: [23.6044, 23.9244, 90.229, 90.549] },
 ] as const;
 
@@ -239,7 +239,12 @@ export function cleanDistrict(value: string | null | undefined): string | null {
 const CITY_ALIASES: Record<string, readonly string[]> = {
   // Saudi Arabia
   Riyadh: ['ar riyad', 'al riyadh', 'riyad', 'الرياض'],
-  Jeddah: ['jiddah', 'jidda', 'jedda', 'جدة', 'جده'],
+  Jeddah: [
+    'jiddah', 'jidda', 'jedda', 'jeddha', 'jedah', 'jidah', 'jiddha',
+    // How Bengali speakers often write it (জেদ্দা → "Zeddah").
+    'zeddah', 'zeddha', 'zedda', 'zedah',
+    'جدة', 'جده', 'জেদ্দা',
+  ],
   Makkah: ['mecca', 'makka', 'makkah al mukarramah', 'مكة', 'مكه', 'مكة المكرمة'],
   Madinah: ['medina', 'madina', 'al madinah', 'al madinah al munawwarah', 'المدينة', 'المدينة المنورة'],
   Dammam: ['ad dammam', 'al dammam', 'الدمام'],

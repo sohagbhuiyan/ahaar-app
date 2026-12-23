@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
-import { Pressable, Text, View } from 'react-native';
-import { toast } from 'sonner-native';
-import { z } from 'zod';
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { Pressable, Text, View } from "react-native";
+import { toast } from "sonner-native";
+import { z } from "zod";
 
-import PinIcon from '@/components/icons/PinIcon';
-import { Button, InlineError, Input, Sheet } from '@/components/ui';
-import type { Address } from '@/lib/api/types/catalog';
-import { isApiError } from '@/lib/api/types/common';
-import type { AddressDraft } from '@/lib/location/address';
+import PinIcon from "@/components/icons/PinIcon";
+import { Button, InlineError, Input, Sheet } from "@/components/ui";
+import type { Address } from "@/lib/api/types/catalog";
+import { isApiError } from "@/lib/api/types/common";
+import type { AddressDraft } from "@/lib/location/address";
 import {
   ADDITIONAL_NUMBER_PATTERN,
   COUNTRIES,
@@ -27,19 +28,24 @@ import {
   normalizeNumber,
   normalizeShortAddress,
   splitStreetLine,
-} from '@/lib/location/countries';
-import { countryLabels, countryMessageKey, countryName } from '@/lib/location/labels';
-import { useDeviceLocation } from '@/lib/location/useDeviceLocation';
-import { useCreateAddress, useUpdateAddress } from '@/lib/query/hooks';
-import { draftToPayload } from '@/lib/query/hooks/useLocation';
-import { colors } from '@/lib/theme';
-import { cn } from '@/lib/utils';
+} from "@/lib/location/countries";
+import {
+  countryLabels,
+  countryMessageKey,
+  countryName,
+} from "@/lib/location/labels";
+import { locationPickerHref } from "@/lib/location/picker";
+import { useDeviceLocation } from "@/lib/location/useDeviceLocation";
+import { useCreateAddress, useUpdateAddress } from "@/lib/query/hooks";
+import { draftToPayload } from "@/lib/query/hooks/useLocation";
+import { colors } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
-import { CurrentPositionRow } from './CurrentPositionRow';
+import { CurrentPositionRow } from "./CurrentPositionRow";
 
 /**
  * One schema for every country: the fields are plain strings, and the rules —
- * required district and street, the shape of the building number and postal
+ * street and city when there is no pin, the shape of the building number and postal
  * code, the Saudi-only codes — are applied for the country the form is in.
  * All checks run together, so every problem shows at once.
  *
@@ -51,49 +57,71 @@ const MAX_LENGTH = { label: 60, line2: 190, instructions: 500 } as const;
 const schema = z
   .object({
     country: z.string(),
-    label: z.string().max(MAX_LENGTH.label, 'common.validation.maxLength').optional(),
+    label: z
+      .string()
+      .max(MAX_LENGTH.label, "common.validation.maxLength")
+      .optional(),
     city: z.string(),
     area: z.string().optional(),
     street: z.string().optional(),
     building_number: z.string().optional(),
-    line2: z.string().max(MAX_LENGTH.line2, 'common.validation.maxLength').optional(),
+    line2: z
+      .string()
+      .max(MAX_LENGTH.line2, "common.validation.maxLength")
+      .optional(),
     postal_code: z.string().optional(),
     additional_number: z.string().optional(),
     short_address: z.string().optional(),
-    instructions: z.string().max(MAX_LENGTH.instructions, 'common.validation.maxLength').optional(),
+    instructions: z
+      .string()
+      .max(MAX_LENGTH.instructions, "common.validation.maxLength")
+      .optional(),
+    /** Not typed: whether the address carries a map pin. A pinned address needs nothing else. */
+    pinned: z.boolean().optional(),
   })
   .superRefine((values, ctx) => {
     const rules = countryRules(values.country);
     const key = (field: Parameters<typeof countryMessageKey>[1]) =>
       countryMessageKey(values.country, field);
     const issue = (path: string, message: string) =>
-      ctx.addIssue({ code: 'custom', path: [path], message });
+      ctx.addIssue({ code: "custom", path: [path], message });
     const filled = (value?: string) => Boolean(value?.trim());
 
-    if (!filled(values.city)) issue('city', 'location.form.errors.cityRequired');
-    if (!filled(values.area)) issue('area', key('area'));
-    if (!filled(values.street)) issue('street', key('street'));
+    // The pin already says where the door is; only an address typed without one
+    // needs a street and city to be found by. The district is always optional.
+    if (!values.pinned) {
+      if (!filled(values.city))
+        issue("city", "location.form.errors.cityRequired");
+      if (!filled(values.street)) issue("street", key("street"));
+    }
     if (
       filled(values.building_number) &&
-      !rules.buildingPattern.test(normalizeBuilding(values.country, values.building_number))
+      !rules.buildingPattern.test(
+        normalizeBuilding(values.country, values.building_number),
+      )
     ) {
-      issue('building_number', key('building'));
+      issue("building_number", key("building"));
     }
-    if (filled(values.postal_code) && !rules.postalPattern.test(normalizeNumber(values.postal_code))) {
-      issue('postal_code', key('postal'));
+    if (
+      filled(values.postal_code) &&
+      !rules.postalPattern.test(normalizeNumber(values.postal_code))
+    ) {
+      issue("postal_code", key("postal"));
     }
     if (rules.nationalAddress) {
       if (
         filled(values.additional_number) &&
-        !ADDITIONAL_NUMBER_PATTERN.test(normalizeNumber(values.additional_number))
+        !ADDITIONAL_NUMBER_PATTERN.test(
+          normalizeNumber(values.additional_number),
+        )
       ) {
-        issue('additional_number', 'location.form.errors.additionalNumber');
+        issue("additional_number", "location.form.errors.additionalNumber");
       }
       if (
         filled(values.short_address) &&
         !SHORT_ADDRESS_PATTERN.test(normalizeShortAddress(values.short_address))
       ) {
-        issue('short_address', 'location.form.errors.shortAddress');
+        issue("short_address", "location.form.errors.shortAddress");
       }
     }
   });
@@ -128,42 +156,67 @@ interface Props {
 
 const BLANK: FormValues = {
   country: DEFAULT_COUNTRY,
-  label: '',
-  city: '',
-  area: '',
-  street: '',
-  building_number: '',
-  line2: '',
-  postal_code: '',
-  additional_number: '',
-  short_address: '',
-  instructions: '',
+  label: "",
+  city: "",
+  area: "",
+  street: "",
+  building_number: "",
+  line2: "",
+  postal_code: "",
+  additional_number: "",
+  short_address: "",
+  instructions: "",
+  pinned: false,
 };
 
 /** Preset label keys — the chip saves the label in the language it is shown in. */
-const LABEL_PRESETS = ['home', 'work', 'family'] as const;
+const LABEL_PRESETS = ["home", "work", "family"] as const;
 
 function toValues(source: Source): FormValues {
   if (!source) return BLANK;
-  const country = isSupportedCountry(source.country) ? source.country.toUpperCase() : DEFAULT_COUNTRY;
-  const { building_number, street } = splitStreetLine(country, source.line1, source.building_number);
+  const country = isSupportedCountry(source.country)
+    ? source.country.toUpperCase()
+    : DEFAULT_COUNTRY;
+  const { building_number, street } = splitStreetLine(
+    country,
+    source.line1,
+    source.building_number,
+  );
   return {
     country,
-    label: source.label ?? '',
-    city: source.city ?? '',
-    area: source.area ?? '',
+    label: source.label ?? "",
+    city: source.city ?? "",
+    area: source.area ?? "",
     street,
     building_number,
-    line2: source.line2 ?? '',
-    postal_code: source.postal_code ?? '',
-    additional_number: source.additional_number ?? '',
-    short_address: source.short_address ?? '',
-    instructions: source.instructions ?? '',
+    line2: source.line2 ?? "",
+    postal_code: source.postal_code ?? "",
+    additional_number: source.additional_number ?? "",
+    short_address: source.short_address ?? "",
+    instructions: source.instructions ?? "",
+    pinned: source.lat != null && source.lng != null,
   };
 }
 
+/** Whether an address already has any of the optional details, so they start open. */
+function hasExtras(source: Source): boolean {
+  if (!source) return false;
+  return [
+    source.line2,
+    source.building_number,
+    source.postal_code,
+    source.additional_number,
+    source.short_address,
+    source.instructions,
+  ].some((value) => Boolean(value && String(value).trim()));
+}
+
 /** Typed values → a clean draft: Latin digits, one city spelling, the country's own street line. */
-function toDraft(values: FormValues, opened: Source, pin: Pin | null): AddressDraft {
+function toDraft(
+  values: FormValues,
+  opened: Source,
+  pin: Pin | null,
+): AddressDraft {
   const text = (value?: string) => value?.trim() || null;
   const country = values.country;
   const rules = countryRules(country);
@@ -179,11 +232,15 @@ function toDraft(values: FormValues, opened: Source, pin: Pin | null): AddressDr
     postal_code: normalizeNumber(values.postal_code) || null,
     country,
     building_number: building,
-    additional_number: rules.nationalAddress ? normalizeNumber(values.additional_number) || null : null,
-    short_address: rules.nationalAddress ? normalizeShortAddress(values.short_address) || null : null,
+    additional_number: rules.nationalAddress
+      ? normalizeNumber(values.additional_number) || null
+      : null,
+    short_address: rules.nationalAddress
+      ? normalizeShortAddress(values.short_address) || null
+      : null,
     lat: pin?.lat ?? null,
     lng: pin?.lng ?? null,
-    location_source: opened?.location_source ?? (pin ? 'map' : 'manual'),
+    location_source: opened?.location_source ?? (pin ? "map" : "manual"),
     instructions: text(values.instructions),
   };
 }
@@ -198,6 +255,9 @@ function toUpdatePayload(draft: AddressDraft) {
   delete payload.lat;
   delete payload.lng;
   delete payload.location_source;
+  // A pinned address may have no street or city typed; blank leaves the saved one.
+  if (!payload.line1) delete (payload as { line1?: string }).line1;
+  if (!payload.city) delete (payload as { city?: string }).city;
   return {
     ...payload,
     label: draft.label,
@@ -224,7 +284,10 @@ export function AddressFormSheet({
   notice,
 }: Props) {
   const { t } = useTranslation();
+  const router = useRouter();
   const isEdit = Boolean(address);
+  // The optional details start folded away: a pin and a name are enough to save.
+  const [showMore, setShowMore] = useState(false);
 
   const create = useCreateAddress();
   const update = useUpdateAddress();
@@ -237,9 +300,10 @@ export function AddressFormSheet({
 
   // "Use my current location" pressed inside this sheet. Wins over the draft
   // the sheet was opened with, and is cleared whenever the sheet closes.
-  const [located, setLocated] = useState<{ draft: AddressDraft; notice: string | null } | null>(
-    null,
-  );
+  const [located, setLocated] = useState<{
+    draft: AddressDraft;
+    notice: string | null;
+  } | null>(null);
   const device = useDeviceLocation();
 
   // Coordinates travel with the address but aren't typed, so they are read from
@@ -258,7 +322,7 @@ export function AddressFormSheet({
     defaultValues: BLANK,
   });
 
-  const country = useWatch({ control, name: 'country' }) ?? DEFAULT_COUNTRY;
+  const country = useWatch({ control, name: "country" }) ?? DEFAULT_COUNTRY;
   const rules = countryRules(country);
   const labels = countryLabels(country);
 
@@ -268,6 +332,7 @@ export function AddressFormSheet({
     if (!open) return;
 
     reset(toValues(address ?? initialDraft ?? null));
+    setShowMore(isEdit || hasExtras(address ?? initialDraft ?? null));
     create.reset();
     update.reset();
     submitDraft.reset();
@@ -286,7 +351,7 @@ export function AddressFormSheet({
   // and half-replacing the fields would pair one place's street with another's city.
   const locateMe = async () => {
     const result = await device.locate();
-    if (result?.status === 'resolved' && result.draft) {
+    if (result?.status === "resolved" && result.draft) {
       setLocated({ draft: result.draft, notice: result.message });
       reset(toValues(result.draft));
     }
@@ -302,7 +367,7 @@ export function AddressFormSheet({
   const shownNotice = located?.notice ?? notice;
 
   const fail = (e: unknown) =>
-    toast.error(isApiError(e) ? e.message : t('location.form.saveFailed'));
+    toast.error(isApiError(e) ? e.message : t("location.form.saveFailed"));
 
   const onSubmit = (values: FormValues) => {
     if (pending) return;
@@ -313,14 +378,21 @@ export function AddressFormSheet({
     }
 
     const done = (saved: Address) => {
-      toast.success(isEdit ? t('location.common.addressUpdated') : t('location.common.addressSaved'));
+      toast.success(
+        isEdit
+          ? t("location.common.addressUpdated")
+          : t("location.common.addressSaved"),
+      );
       onSaved?.(saved);
       close();
     };
 
     if (address) {
       update.mutate(
-        { id: address.id, payload: toUpdatePayload(toDraft(values, opened, null)) },
+        {
+          id: address.id,
+          payload: toUpdatePayload(toDraft(values, opened, null)),
+        },
         { onSuccess: done, onError: fail },
       );
     } else {
@@ -335,11 +407,21 @@ export function AddressFormSheet({
     <Sheet
       open={open}
       onClose={close}
-      title={title ?? (isEdit ? t('location.form.editTitle') : t('location.common.addAddress'))}
-      description={description ?? t('location.form.description')}
+      title={
+        title ??
+        (isEdit
+          ? t("location.form.editTitle")
+          : t("location.common.addAddress"))
+      }
+      description={description ?? t("location.form.description")}
       footer={
         <Button
-          label={submitLabel ?? (isEdit ? t('common.actions.saveChanges') : t('location.common.saveAddress'))}
+          label={
+            submitLabel ??
+            (isEdit
+              ? t("common.actions.saveChanges")
+              : t("location.common.saveAddress"))
+          }
           size="lg"
           loading={pending}
           onPress={handleSubmit(onSubmit)}
@@ -354,8 +436,29 @@ export function AddressFormSheet({
             device={device}
             onLocate={locateMe}
             onTurnOn={turnOnLocation}
-            hint={t('location.form.gpsHint')}
+            hint={t("location.form.gpsHint")}
           />
+          {pin ? null : (
+            <Pressable
+              testID="address-pick-on-map"
+              accessibilityRole="button"
+              onPress={() => {
+                close();
+                router.push(locationPickerHref({ mode: "add" }));
+              }}
+              className="mt-2 flex-row items-center gap-3 rounded-2xl border border-brand-500 bg-brand-50 px-4 py-3"
+            >
+              <PinIcon color={colors.brand[500]} size={18} filled />
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-brand-700">
+                  {t("location.form.pickOnMap")}
+                </Text>
+                <Text className="text-xs text-text-muted">
+                  {t("location.form.pickOnMapHint")}
+                </Text>
+              </View>
+            </Pressable>
+          )}
         </View>
       ) : null}
 
@@ -366,7 +469,9 @@ export function AddressFormSheet({
         >
           <PinIcon color={colors.brand[500]} size={16} filled />
           <Text className="flex-1 text-xs text-brand-700">
-            {t('location.form.pinned', { building: labels.building.toLowerCase() })}
+            {t("location.form.pinned", {
+              building: labels.building.toLowerCase(),
+            })}
           </Text>
         </View>
       ) : null}
@@ -385,7 +490,9 @@ export function AddressFormSheet({
           name="country"
           render={({ field: { onChange, value } }) => (
             <View className="gap-2">
-              <Text className="text-sm font-semibold text-text-primary">{t('location.form.country')}</Text>
+              <Text className="text-sm font-semibold text-text-primary">
+                {t("location.form.country")}
+              </Text>
               {pin ? (
                 <View
                   testID="address-country"
@@ -394,7 +501,9 @@ export function AddressFormSheet({
                   <Text className="text-xs font-bold text-text-primary">
                     {countryRules(value).flag} {countryName(value)}
                   </Text>
-                  <Text className="text-xs text-text-muted">{t('location.form.fromPin')}</Text>
+                  <Text className="text-xs text-text-muted">
+                    {t("location.form.fromPin")}
+                  </Text>
                 </View>
               ) : (
                 <View className="flex-row flex-wrap gap-2">
@@ -408,14 +517,16 @@ export function AddressFormSheet({
                         accessibilityState={{ selected: active }}
                         onPress={() => onChange(code)}
                         className={cn(
-                          'rounded-xl border px-3 py-1.5',
-                          active ? 'border-brand-500 bg-brand-50' : 'border-border bg-surface',
+                          "rounded-xl border px-3 py-1.5",
+                          active
+                            ? "border-brand-500 bg-brand-50"
+                            : "border-border bg-surface",
                         )}
                       >
                         <Text
                           className={cn(
-                            'text-xs font-bold',
-                            active ? 'text-brand-700' : 'text-text-secondary',
+                            "text-xs font-bold",
+                            active ? "text-brand-700" : "text-text-secondary",
                           )}
                         >
                           {COUNTRIES[code].flag} {countryName(code)}
@@ -429,8 +540,18 @@ export function AddressFormSheet({
           )}
         />
 
-        <Field control={control} name="city" label={labels.city} hint={labels.cityHint} />
-        <Field control={control} name="area" label={labels.area} hint={labels.areaHint} />
+        <Field
+          control={control}
+          name="city"
+          label={labels.city}
+          hint={labels.cityHint}
+        />
+        <Field
+          control={control}
+          name="area"
+          label={labels.area}
+          hint={labels.areaHint}
+        />
         <Field
           control={control}
           name="street"
@@ -438,88 +559,115 @@ export function AddressFormSheet({
           hint={labels.streetHint}
         />
 
-        <View className="flex-row gap-3">
-          <Field
-            control={control}
-            name="building_number"
-            label={labels.building}
-            hint={labels.buildingHint}
-            keyboardType={rules.nationalAddress ? 'number-pad' : 'default'}
-            maxLength={rules.nationalAddress ? 4 : 20}
-            containerClassName="flex-1"
-          />
-          <Field
-            control={control}
-            name="line2"
-            label={labels.unit}
-            hint={t('location.form.optional')}
-            containerClassName="flex-1"
-          />
-        </View>
+        {/* Everything below is optional: a pin and a name are enough to save. */}
+        <Pressable
+          testID="address-more"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showMore }}
+          onPress={() => setShowMore((open) => !open)}
+          className="rounded-2xl border border-border px-4 py-3"
+        >
+          <Text className="text-sm font-bold text-text-primary">
+            {showMore ? "▾" : "▸"} {t("location.form.moreDetails")}
+          </Text>
+          <Text className="mt-0.5 text-xs text-text-muted">
+            {t("location.form.moreDetailsHint")}
+          </Text>
+        </Pressable>
 
-        {rules.nationalAddress ? (
-          <View testID="national-address" className="rounded-2xl border border-border px-4 py-3">
-            <Text className="text-sm font-bold text-text-primary">{t('location.form.nationalAddress')}</Text>
-            <Text className="mt-0.5 text-xs text-text-muted">
-              {t('location.form.nationalAddressHint')}
-            </Text>
-
-            <View className="mt-3 gap-4">
-              <View className="flex-row gap-3">
-                <Field
-                  control={control}
-                  name="postal_code"
-                  label={labels.postal}
-                  hint={labels.postalHint}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                  containerClassName="flex-1"
-                />
-                <Field
-                  control={control}
-                  name="additional_number"
-                  label={t('location.form.additionalNumber')}
-                  hint={t('location.form.additionalNumberHint')}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  containerClassName="flex-1"
-                />
-              </View>
+        {showMore ? (
+          <>
+            <View className="flex-row gap-3">
               <Field
                 control={control}
-                name="short_address"
-                label={t('location.form.shortAddress')}
-                hint={t('location.form.shortAddressHint')}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={9}
+                name="building_number"
+                label={labels.building}
+                hint={labels.buildingHint}
+                keyboardType={rules.nationalAddress ? "number-pad" : "default"}
+                maxLength={rules.nationalAddress ? 4 : 20}
+                containerClassName="flex-1"
+              />
+              <Field
+                control={control}
+                name="line2"
+                label={labels.unit}
+                hint={t("location.form.optional")}
+                containerClassName="flex-1"
               />
             </View>
-          </View>
-        ) : (
-          <Field
-            control={control}
-            name="postal_code"
-            label={labels.postal}
-            hint={t('location.form.optionalHint', { hint: labels.postalHint })}
-            keyboardType="number-pad"
-            maxLength={4}
-          />
-        )}
 
-        <Field
-          control={control}
-          name="instructions"
-          label={t('location.form.notes')}
-          hint={t('location.form.notesHint')}
-          multiline
-        />
+            {rules.nationalAddress ? (
+              <View
+                testID="national-address"
+                className="rounded-2xl border border-border px-4 py-3"
+              >
+                <Text className="text-sm font-bold text-text-primary">
+                  {t("location.form.nationalAddress")}
+                </Text>
+                <Text className="mt-0.5 text-xs text-text-muted">
+                  {t("location.form.nationalAddressHint")}
+                </Text>
+
+                <View className="mt-3 gap-4">
+                  <View className="flex-row gap-3">
+                    <Field
+                      control={control}
+                      name="postal_code"
+                      label={labels.postal}
+                      hint={labels.postalHint}
+                      keyboardType="number-pad"
+                      maxLength={5}
+                      containerClassName="flex-1"
+                    />
+                    <Field
+                      control={control}
+                      name="additional_number"
+                      label={t("location.form.additionalNumber")}
+                      hint={t("location.form.additionalNumberHint")}
+                      keyboardType="number-pad"
+                      maxLength={4}
+                      containerClassName="flex-1"
+                    />
+                  </View>
+                  <Field
+                    control={control}
+                    name="short_address"
+                    label={t("location.form.shortAddress")}
+                    hint={t("location.form.shortAddressHint")}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={9}
+                  />
+                </View>
+              </View>
+            ) : (
+              <Field
+                control={control}
+                name="postal_code"
+                label={labels.postal}
+                hint={t("location.form.optionalHint", {
+                  hint: labels.postalHint,
+                })}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+            )}
+
+            <Field
+              control={control}
+              name="instructions"
+              label={t("location.form.notes")}
+              hint={t("location.form.notesHint")}
+              multiline
+            />
+          </>
+        ) : null}
 
         <LabelField control={control} />
 
         {onSubmitDraft ? null : (
           <Text className="text-xs text-text-muted">
-            {t('location.form.firstAddressNote')}
+            {t("location.form.firstAddressNote")}
           </Text>
         )}
       </View>
@@ -527,7 +675,7 @@ export function AddressFormSheet({
   );
 }
 
-type FormControl = ReturnType<typeof useForm<FormValues>>['control'];
+type FormControl = ReturnType<typeof useForm<FormValues>>["control"];
 
 /** Thin `Controller` + `Input` pairing — every text field on this form is the same. */
 function Field({
@@ -539,13 +687,16 @@ function Field({
   ...inputProps
 }: {
   control: FormControl;
-  name: Exclude<keyof FormValues, 'country'>;
+  name: Exclude<keyof FormValues, "country" | "pinned">;
   label: string;
   hint?: string;
   containerClassName?: string;
 } & React.ComponentProps<typeof Input>) {
   const { t } = useTranslation();
-  const max = name in MAX_LENGTH ? MAX_LENGTH[name as keyof typeof MAX_LENGTH] : undefined;
+  const max =
+    name in MAX_LENGTH
+      ? MAX_LENGTH[name as keyof typeof MAX_LENGTH]
+      : undefined;
   return (
     <Controller
       control={control}
@@ -554,10 +705,14 @@ function Field({
         <Input
           label={label}
           hint={hint}
-          value={value ?? ''}
+          value={value ?? ""}
           onChangeText={onChange}
           onBlur={onBlur}
-          error={fieldState.error?.message ? t(fieldState.error.message, { max }) : undefined}
+          error={
+            fieldState.error?.message
+              ? t(fieldState.error.message, { max })
+              : undefined
+          }
           containerClassName={containerClassName}
           {...inputProps}
         />
@@ -575,26 +730,31 @@ function LabelField({ control }: { control: FormControl }) {
       name="label"
       render={({ field: { onChange, onBlur, value }, fieldState }) => (
         <View className="gap-2">
-          <Text className="text-sm font-semibold text-text-primary">{t('location.form.saveAs')}</Text>
+          <Text className="text-sm font-semibold text-text-primary">
+            {t("location.form.saveAs")}
+          </Text>
           <View className="flex-row flex-wrap gap-2">
             {LABEL_PRESETS.map((presetKey) => {
               const preset = t(`location.form.presets.${presetKey}`);
-              const active = (value ?? '').trim().toLowerCase() === preset.toLowerCase();
+              const active =
+                (value ?? "").trim().toLowerCase() === preset.toLowerCase();
               return (
                 <Pressable
                   key={presetKey}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
-                  onPress={() => onChange(active ? '' : preset)}
+                  onPress={() => onChange(active ? "" : preset)}
                   className={cn(
-                    'rounded-xl border px-3 py-1.5',
-                    active ? 'border-brand-500 bg-brand-50' : 'border-border bg-surface',
+                    "rounded-xl border px-3 py-1.5",
+                    active
+                      ? "border-brand-500 bg-brand-50"
+                      : "border-border bg-surface",
                   )}
                 >
                   <Text
                     className={cn(
-                      'text-xs font-bold',
-                      active ? 'text-brand-700' : 'text-text-secondary',
+                      "text-xs font-bold",
+                      active ? "text-brand-700" : "text-text-secondary",
                     )}
                   >
                     {preset}
@@ -604,9 +764,9 @@ function LabelField({ control }: { control: FormControl }) {
             })}
           </View>
           <Input
-            label={t('location.form.label')}
-            hint={t('location.form.labelHint')}
-            value={value ?? ''}
+            label={t("location.form.label")}
+            hint={t("location.form.labelHint")}
+            value={value ?? ""}
             onChangeText={onChange}
             onBlur={onBlur}
             error={

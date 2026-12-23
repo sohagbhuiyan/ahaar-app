@@ -274,6 +274,7 @@ export function normalizeMenuItem(raw: Raw): MenuItem {
           id: category.id as number,
           name: category.name as string,
           slug: category.slug as string,
+          ...(category.sort_order != null ? { sort_order: toNumber(category.sort_order) } : {}),
         }
       : undefined,
     description: (raw.description as string | null) ?? null,
@@ -433,6 +434,7 @@ export function normalizeOrder(raw: Raw): Order {
     delivery_address: normalizeDeliveryAddress(raw.delivery_address),
     subtotal: toNumber(raw.subtotal),
     delivery_fee: toNumber(raw.delivery_fee),
+    payment_fee: toNumber(raw.payment_fee ?? 0),
     notes: typeof raw.notes === 'string' && raw.notes.trim() !== '' ? raw.notes : null,
     tax_amount: toNumber(raw.tax_amount),
     total_amount: toNumber(raw.total_amount),

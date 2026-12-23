@@ -63,11 +63,14 @@ describe('LocationSheet, signed out', () => {
 
     await press('Type the address instead');
     expect(await screen.findByText('Your delivery address')).toBeTruthy();
-    expect(screen.getByTestId('national-address')).toBeTruthy();
+    // The optional details start folded away; a typed address can still fill them in.
+    expect(screen.queryByTestId('national-address')).toBeNull();
 
     await fireEvent.changeText(screen.getByLabelText('City'), 'ar riyad');
     await fireEvent.changeText(screen.getByLabelText('District'), 'حي العليا');
     await fireEvent.changeText(screen.getByLabelText('Street name'), 'King Fahd Rd');
+    await fireEvent.press(screen.getByTestId('address-more'));
+    expect(screen.getByTestId('national-address')).toBeTruthy();
     // An Arabic keyboard's digits.
     await fireEvent.changeText(screen.getByLabelText('Building no.'), '٨٢٢٨');
     await fireEvent.changeText(screen.getByLabelText('Postal code'), '12211');
@@ -91,10 +94,11 @@ describe('LocationSheet, signed out', () => {
     await press('Type the address instead');
     await fireEvent.press(await screen.findByRole('radio', { name: 'Bangladesh' }));
 
-    expect(screen.queryByTestId('national-address')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('City'), 'Dhaka');
     await fireEvent.changeText(screen.getByLabelText('Area / Thana'), 'Dhanmondi');
     await fireEvent.changeText(screen.getByLabelText('Road / street'), 'Road 5');
+    await fireEvent.press(screen.getByTestId('address-more'));
+    expect(screen.queryByTestId('national-address')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('House / holding no.'), '12/A');
     await fireEvent.changeText(screen.getByLabelText('Postcode'), '১২০৯');
     await press('Deliver here');
@@ -108,17 +112,23 @@ describe('LocationSheet, signed out', () => {
     });
   });
 
-  it('asks for the district and refuses a malformed code', async () => {
+  it('needs a street and city without a pin, never a district, and refuses a malformed code', async () => {
     await renderSheet();
 
     await press('Type the address instead');
-    await fireEvent.changeText(await screen.findByLabelText('City'), 'Riyadh');
+    await press('Deliver here');
+    expect(await screen.findByText('City is required')).toBeTruthy();
+    expect(screen.queryByText('District is required')).toBeNull();
+    expect(useLocationStore.getState().guestLocation).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('City'), 'Riyadh');
     await fireEvent.changeText(screen.getByLabelText('Street name'), 'King Fahd Rd');
+    await fireEvent.press(screen.getByTestId('address-more'));
     await fireEvent.changeText(screen.getByLabelText('Building no.'), '12');
     await press('Deliver here');
 
-    expect(await screen.findByText('District is required')).toBeTruthy();
-    expect(screen.getByText('Building number is 4 digits')).toBeTruthy();
+    expect(await screen.findByText('Building number is 4 digits')).toBeTruthy();
+    expect(screen.queryByText('District is required')).toBeNull();
     expect(useLocationStore.getState().guestLocation).toBeNull();
   });
 

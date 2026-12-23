@@ -96,13 +96,17 @@ export function useFoodCategories() {
   const { data } = useFoods();
 
   const categories = useMemo(() => {
-    const byslug = new Map<string, string>();
+    const byslug = new Map<string, { slug: string; name: string; sort_order?: number }>();
     for (const item of data?.items ?? []) {
-      if (item.category) byslug.set(item.category.slug, item.category.name);
+      if (item.category && !byslug.has(item.category.slug)) {
+        byslug.set(item.category.slug, {
+          slug: item.category.slug,
+          name: item.category.name,
+          sort_order: item.category.sort_order,
+        });
+      }
     }
-    return [...byslug]
-      .map(([slug, name]) => ({ slug, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return orderCategories([...byslug.values()]).map(({ slug, name }) => ({ slug, name }));
   }, [data]);
 
   return categories;
@@ -116,6 +120,30 @@ export interface CategoryTile {
   itemCount: number;
   /** Borrowed from a dish — categories carry no image of their own. */
   imageUrl: string | null;
+  /** The category's place on the menu (lower first), from the API. */
+  sortOrder?: number;
+}
+
+/**
+ * Categories in menu order: by the API's `sort_order` (fish, beef & mutton,
+ * chicken & roast, egg, other mains, sides, drinks last), ties and an older
+ * backend without it keeping the order the API listed the dishes in — never
+ * alphabetical, which put "Drinks" before "Egg" and "Fish". The website orders
+ * its categories the same way (`getMenuCategoriesServer` / `getCategoryTilesServer`).
+ */
+export function orderCategories<T extends { sort_order?: number }>(categories: Iterable<T>): T[];
+export function orderCategories<T>(categories: Iterable<T>, sortOrderOf: (category: T) => number | undefined): T[];
+export function orderCategories<T>(
+  categories: Iterable<T>,
+  sortOrderOf: (category: T) => number | undefined = (category) =>
+    (category as { sort_order?: number }).sort_order,
+): T[] {
+  const rank = (category: T) => {
+    const value = sortOrderOf(category);
+    return typeof value === 'number' && Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER;
+  };
+  // Array.prototype.sort is stable, so equal ranks keep the API's order.
+  return [...categories].sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -141,6 +169,7 @@ export function useCategoryTiles(): CategoryTile[] {
         tiles.set(item.category.slug, {
           slug: item.category.slug,
           name: item.category.name,
+          sortOrder: item.category.sort_order,
           itemCount: 1,
           imageUrl: item.image_url ?? null,
         });
@@ -152,7 +181,7 @@ export function useCategoryTiles(): CategoryTile[] {
       existing.imageUrl ??= item.image_url ?? null;
     }
 
-    return [...tiles.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return orderCategories(tiles.values(), (tile) => tile.sortOrder);
   }, [data]);
 }
 

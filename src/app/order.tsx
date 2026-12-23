@@ -32,6 +32,8 @@ import type { Order } from '@/lib/api/types/order';
 import { useRequireAuth } from '@/lib/hooks/useRequireAuth';
 import { normalizePhone } from '@/lib/phone';
 import {
+  chargedTotal,
+  orderPaymentFee,
   submitGateway,
   effectiveMethod,
   isCashAllowedForAmount,
@@ -170,6 +172,9 @@ export default function InstantOrderScreen() {
   const chosen = effectiveMethod(picked, options);
   const useCash = chosen === 'cash';
   const useManual = chosen === 'manual';
+  // Card adds the server's flat processing fee once; cash and bKash / Nagad don't.
+  const paymentFee = orderPaymentFee(chosen, priced, paymentMethods?.moyasar?.order_fee);
+  const charged = chargedTotal(total, paymentFee, priced?.card_total);
 
   /**
    * One key per attempt, not per basket. Kept across a dropped response (a
@@ -214,7 +219,8 @@ export default function InstantOrderScreen() {
         payload: {
           // No day or meal time: delivered ASAP.
           address_id: effectiveAddressId,
-          expected_total: total,
+          // With the card fee when paying by card; the server re-prices both.
+          expected_total: charged,
           ...(needsPhone && e164 ? { phone: e164 } : {}),
           gateway,
         },
@@ -521,6 +527,13 @@ export default function InstantOrderScreen() {
                         : t('ordering.cart.free')
                     }
                   />
+                  {paymentFee > 0 ? (
+                    <SummaryRow
+                      testID="order-payment-fee"
+                      label={t('ordering.cart.cardFee')}
+                      value={formatMoney(paymentFee)}
+                    />
+                  ) : null}
                 </View>
               ) : null}
               {priced?.has_unavailable ? (
@@ -530,8 +543,8 @@ export default function InstantOrderScreen() {
               ) : null}
               <View className="flex-row items-center justify-between">
                 <Text className="text-base font-bold text-text-primary">{t('ordering.total')}</Text>
-                <Text className="text-xl font-bold text-brand-500">
-                  {formatMoney(total)}
+                <Text testID="order-total" className="text-xl font-bold text-brand-500">
+                  {formatMoney(charged)}
                 </Text>
               </View>
               <Separator className="my-3" />
@@ -600,7 +613,7 @@ export default function InstantOrderScreen() {
                 ? t('ordering.order.placeCash', { amount: formatMoney(total) })
                 : useManual
                   ? t('ordering.manual.place', { amount: formatMoney(total) })
-                  : t('ordering.order.place', { amount: formatMoney(total) })
+                  : t('ordering.order.place', { amount: formatMoney(charged) })
           }
           size="lg"
           loading={createOrder.isPending}
@@ -641,9 +654,9 @@ function StepLabel({
 }
 
 /** One line of the pre-payment recap. */
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (
-    <View className="flex-row items-start justify-between gap-3">
+    <View testID={testID} className="flex-row items-start justify-between gap-3">
       <Text className="text-xs text-text-secondary">{label}</Text>
       <Text
         numberOfLines={1}

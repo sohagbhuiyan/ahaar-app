@@ -41,7 +41,14 @@ export async function getPayment(id: number | string): Promise<Payment> {
  */
 export interface PaymentMethods {
   /** Moyasar hosted card page. Only offered while `enabled`. */
-  moyasar: { enabled: boolean; gateway: string; label: string; mode: 'test' | 'live' };
+  moyasar: {
+    enabled: boolean;
+    gateway: string;
+    label: string;
+    mode: 'test' | 'live';
+    /** The flat fee an ORDER paid by card adds, e.g. "1.00" (display only; the server prices it). */
+    order_fee?: string;
+  };
   card: { enabled: boolean };
   cash: { enabled: boolean; max_amount: string | null; subscriptions: boolean };
   manual: {
