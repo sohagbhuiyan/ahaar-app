@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, Text, View } from 'react-native';
@@ -29,6 +29,7 @@ import {
   useOrders,
   useSubscriptions,
 } from '@/lib/query/hooks';
+import { useCartStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useSwitchPaymentMethod } from '@/lib/query/hooks/useSwitchPaymentMethod';
 
@@ -76,6 +77,16 @@ export default function PaymentResultScreen() {
           orders: orders ?? [],
           subscriptions: subscriptions ?? [],
         });
+
+  // A card subscription only exists once it is paid, so its draft is kept until
+  // here: a failed payment can be tried again without choosing everything anew.
+  // A renewal is not made from the draft, so it leaves it alone.
+  const boughtSubscription =
+    state === 'success' &&
+    (subscriptions ?? []).some((s) => s.payment?.id === paymentId && !s.renewed_from_id);
+  useEffect(() => {
+    if (boughtSubscription) useCartStore.getState().clear();
+  }, [boughtSubscription]);
 
   const toDestination = (target: PaymentDestination | null) =>
     target ? router.replace({ pathname: target.pathname, params: target.params }) : router.replace('/orders');

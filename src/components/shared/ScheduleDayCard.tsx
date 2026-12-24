@@ -112,6 +112,17 @@ function MealBlock({ meal }: { meal: ScheduleMeal }) {
         <Badge label={t(pill.labelKey)} variant={pill.variant} />
       </View>
 
+      {meal.box ? (
+        <View className="mt-2">
+          <Text className="text-sm font-bold text-text-primary">🍱 {meal.box.name}</Text>
+          {meal.swapped_from ? (
+            <Text className="mt-0.5 text-[11px] text-brand-700">
+              {t('account.scheduleDay.swappedInFor', { name: meal.swapped_from })}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
       <View className="mt-2.5 gap-1.5">
         {dishes.length === 0 ? (
           <Text className="text-xs text-text-muted">{t('account.scheduleDay.menuTbc')}</Text>
@@ -148,7 +159,7 @@ function statusPill(meal: ScheduleMeal): { labelKey: string; variant: BadgeVaria
     return { labelKey: 'common.status.skipped', variant: 'muted' };
   }
   if (meal.status === 'delivered') return { labelKey: 'common.status.delivered', variant: 'success' };
-  if (meal.is_customized) return { labelKey: 'account.swapped', variant: 'brand' };
+  if (meal.was_swapped || meal.is_customized) return { labelKey: 'account.swapped', variant: 'brand' };
   if (!meal.before_cutoff) return { labelKey: 'common.status.locked', variant: 'muted' };
   return { labelKey: 'account.scheduleDay.open', variant: 'success' };
 }
@@ -179,12 +190,6 @@ function DishLine({ dish }: { dish: SchedulePlate }) {
           ) : null}
         </View>
 
-        {/* Where the dish came from, when it isn't where the plan put it. */}
-        {dish.was_swapped && dish.original_name ? (
-          <Text className="mt-0.5 text-[11px] text-brand-500">
-            {t('account.scheduleDay.swappedInFor', { name: dish.original_name })}
-          </Text>
-        ) : null}
       </View>
     </View>
   );

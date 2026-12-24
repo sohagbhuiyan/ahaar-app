@@ -12,10 +12,16 @@ import type { FoodPackage } from '../types/package';
 
 type Raw = Record<string, unknown>;
 
-/** GET /packages — active bundles, in display order. */
+/**
+ * GET /packages — the shop's boxes in display order: those on sale first, then
+ * the ones announced as coming soon.
+ */
 export async function getPackages(): Promise<FoodPackage[]> {
-  const { data } = await apiClient.get<{ data?: Raw[] } | Raw[]>('/packages');
-  return normalizeList(data, normalizePackage);
+  const { data } = await apiClient.get<{ data?: Raw[] } | Raw[]>('/packages', {
+    params: { include_coming_soon: 1 },
+  });
+  const boxes = normalizeList(data, normalizePackage);
+  return [...boxes.filter((box) => !box.coming_soon), ...boxes.filter((box) => box.coming_soon)];
 }
 
 /** GET /packages/{id} — one bundle with its contents. */

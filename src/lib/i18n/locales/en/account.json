@@ -73,13 +73,12 @@
     "skippedNote": "Skipped — nothing arrives for this meal",
     "noDishes": "No dishes scheduled.",
     "swap": "Swap",
-    "swapA11y": "Swap a dish in {{slot}}",
+    "swapA11y": "Swap the {{slot}} meal with another day",
     "addExtra": "Add extra",
     "addExtraA11y": "Order something extra with {{slot}}",
     "guests": "Guests",
     "guestsA11y": "Add guest portions to {{slot}}",
     "swappedFrom": "swapped from {{name}}",
-    "settled": "Settled",
     "previousDay": "Previous day, {{date}}",
     "nextDay": "Next day, {{date}}"
   },
@@ -126,9 +125,8 @@
     "paidOn": "Paid on",
     "thisWeekAllowance": "This week's allowance",
     "firstWeekAllowance": "Your first week's allowance",
-    "allowanceHint": "Week {{week}} of your plan — how many times you can still have each dish.",
+    "allowanceHint": "Week {{week}} of your plan: how many times you can still have each dish.",
     "allowanceNotStarted": "Your plan starts on {{date}}. This is week 1's allowance.",
-    "noLimits": "No per-item limits on this plan.",
     "comingUp": "Coming up",
     "comingUpHint_one": "The next {{count}} day of {{total}} — open the full schedule for the rest. Skipping a day frees its allowance and extends your plan by a day.",
     "comingUpHint_other": "The next {{count}} days of {{total}} — open the full schedule for the rest. Skipping a day frees its allowance and extends your plan by a day.",
@@ -166,18 +164,19 @@
     "left_other": "{{count}} left"
   },
   "swap": {
-    "title": "Swap a dish",
-    "description": "Trade a dish with another meal in the same week of your plan. Both meals change.",
-    "success": "Swapped — {{to}} today, and {{from}} on {{date}}.",
-    "pastCutoff": "This meal is past its cutoff, so it can no longer be changed.",
-    "nothingTitle": "Nothing to swap",
-    "nothingBody": "No dish on this meal can be traded.",
-    "swapA11y": "Swap {{name}}",
-    "thisDish": "this dish",
-    "nothingToTrade": "Nothing to trade",
-    "pickHint": "Pick the meal to trade with. {{name}} moves there, and its dish comes here.",
-    "tradeA11y": "Trade for {{name}} on {{date}}",
-    "cantTradeWith": "Can't trade with"
+    "title": "Swap this meal",
+    "description": "Trade the whole meal box with another day. Both days change.",
+    "success": "Swapped. You get {{box}} on {{date}}.",
+    "confirm": "Swap these two days",
+    "otherDay": "Choose another day",
+    "nothingTitle": "This meal cannot be swapped",
+    "nothingBody": "There is no other day to trade this meal with.",
+    "once": "Each meal can be swapped once, so this cannot be undone.",
+    "now": "{{date}} now",
+    "pick": "Which day do you want to swap with?",
+    "willGet": "{{date}} will be",
+    "cantTradeWith": "Not possible with",
+    "failed": "We could not swap those meals. Please try again."
   },
   "renewal": {
     "title": "Renew your plan",
@@ -229,5 +228,22 @@
       "renewal_withdrawn": "You withdrew this renewal before paying.",
       "renewal_replaced": "Replaced by a newer renewal."
     }
+  },
+  "mealAddress": {
+    "allTitle": "Where should your meals go?",
+    "hint": "Applies from the next meal we have not started preparing.",
+    "changeAll": "Change the address for all meals",
+    "saved": "Address changed.",
+    "savedSome_one": "Address changed. {{count}} meal is already being prepared and keeps the old address.",
+    "savedSome_other": "Address changed. {{count}} meals are already being prepared and keep the old address.",
+    "failed": "The address could not be changed"
+  },
+  "cashPlan": {
+    "status": "Waiting for confirmation",
+    "toPay": "To pay in cash",
+    "waitingTitle": "Waiting for our confirmation",
+    "waitingBody": "You chose cash on delivery. We check your plan and accept it, then send you a notification. You do not need to pay anything now.",
+    "dueTitle": "Have {{amount}} in cash ready",
+    "dueBody": "You pay the driver once, with your next meal. Please have the exact amount ready."
   }
 }

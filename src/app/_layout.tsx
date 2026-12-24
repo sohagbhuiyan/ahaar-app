@@ -182,6 +182,8 @@ function RootLayout() {
                   <Stack.Screen name="support/new" />
                   <Stack.Screen name="support/[id]" />
                   <Stack.Screen name="plan/[id]" />
+                  {/* Choosing the days and meal boxes of a subscription, before checkout. */}
+                  <Stack.Screen name="subscribe" />
                   <Stack.Screen name="food/[id]" />
                   <Stack.Screen name="packages" />
                   <Stack.Screen name="package/[id]" />

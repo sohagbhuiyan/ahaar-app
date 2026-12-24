@@ -1,6 +1,8 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { cn } from '@/lib/utils';
+
+import { PressableScale } from './PressableScale';
 
 interface Props {
   checked: boolean;
@@ -33,7 +35,8 @@ export function Checkbox({
   className,
 }: Props) {
   return (
-    <Pressable
+    <PressableScale
+      selected={checked}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
       accessibilityLabel={label}
@@ -41,11 +44,12 @@ export function Checkbox({
       disabled={disabled}
       onPress={() => onChange(!checked)}
       className={cn(
-        'flex-row items-start gap-3 rounded-2xl border p-4',
+        'rounded-2xl border',
         checked ? 'border-brand-500 bg-brand-50' : 'border-border bg-surface',
         disabled && 'opacity-50',
         className,
       )}
+      contentClassName="flex-row items-start gap-3 p-4"
     >
       <View
         className={cn(
@@ -76,6 +80,6 @@ export function Checkbox({
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }

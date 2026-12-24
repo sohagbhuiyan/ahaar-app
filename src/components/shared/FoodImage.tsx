@@ -13,6 +13,9 @@ const GLYPH_CLASS: Record<GlyphSize, string> = {
   lg: 'text-5xl',
 };
 
+/** Shapes already seen, so a picture shown again takes its place without a jump. */
+const ratios = new Map<string, number>();
+
 interface Props {
   /** The absolute `image_url` a customer endpoint returns, or null. */
   uri: string | null | undefined;
@@ -31,16 +34,23 @@ interface Props {
   /** On the picture; the fallback carries `${testID}-fallback`. */
   testID?: string;
   /**
-   * `contain` shows the whole picture, uncropped, on a transparent frame —
-   * for plated-food cut-outs such as plan images. Default `cover`.
+   * The frame takes the picture's own shape: all of it, edge to edge, with no
+   * space beside it. For cards and detail screens; give a width, not a height.
    */
-  contentFit?: 'cover' | 'contain';
+  follow?: boolean;
+  /** Crops to fill the frame: category tiles only. */
+  cover?: boolean;
+  /** Width ÷ height, once known. */
+  onRatio?: (ratio: number) => void;
   /** Drawn over the picture — a "Sold out" scrim, say. */
   children?: React.ReactNode;
 }
 
 /**
  * A dish, plan or meal box picture, with one fallback everywhere.
+ *
+ * Never cropped. With `follow` the frame takes the picture's shape; a thumbnail
+ * keeps its size and the picture sits in it at its own shape.
  *
  * Before this, each screen handled a missing picture its own way: an empty grey
  * square on one, a 🍱 on another, nothing at all on a third — which reads as a
@@ -56,7 +66,9 @@ function FoodImageComponent({
   glyph = '🍽️',
   glyphSize = 'md',
   testID,
-  contentFit = 'cover',
+  follow = false,
+  cover = false,
+  onRatio,
   children,
 }: Props) {
   // The URL that failed, not a bare flag: a recycled list row handed a new URL
@@ -64,22 +76,49 @@ function FoodImageComponent({
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const src = uri && uri !== failedUri ? uri : null;
 
+  const [loaded, setLoaded] = useState<{ uri: string; ratio: number } | null>(null);
+  const known = src ? (loaded?.uri === src ? loaded.ratio : ratios.get(src)) : undefined;
+  const ratio = cover ? undefined : known;
+  const inset = ratio !== undefined && !follow;
+
   return (
     <View
-      className={cn('overflow-hidden', contentFit === 'cover' && 'bg-surface-muted', className)}
-      style={style}
+      className={cn(
+        'items-center justify-center overflow-hidden',
+        ratio === undefined && 'bg-surface-muted',
+        className,
+      )}
+      style={follow && ratio !== undefined ? [style, { aspectRatio: ratio }] : style}
     >
       {src ? (
         <Image
           source={{ uri: src }}
           placeholder={{ blurhash: FOOD_BLURHASH }}
-          contentFit={contentFit}
+          placeholderContentFit="cover"
+          contentFit={cover ? 'cover' : 'contain'}
           transition={200}
           // Both caches: survives scroll-away and app restart.
           cachePolicy="memory-disk"
           recyclingKey={src}
+          onLoad={({ source }) => {
+            if (!source?.width || !source.height) return;
+            const next = source.width / source.height;
+            ratios.set(src, next);
+            setLoaded({ uri: src, ratio: next });
+            onRatio?.(next);
+          }}
           onError={() => setFailedUri(src)}
-          style={{ width: '100%', height: '100%' }}
+          style={
+            inset
+              ? {
+                  aspectRatio: ratio,
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  borderRadius: glyphSize === 'lg' ? 0 : 8,
+                  ...(ratio < 1 ? { height: '100%' } : { width: '100%' }),
+                }
+              : { width: '100%', height: '100%' }
+          }
           accessibilityLabel={label}
           testID={testID}
         />

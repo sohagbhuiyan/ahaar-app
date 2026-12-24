@@ -50,7 +50,8 @@ function FoodCardComponent({
         uri={item.image_url}
         label={item.name}
         glyphSize={isRow ? 'md' : 'lg'}
-        className={isRow ? 'h-20 w-20 rounded-2xl' : 'h-32 w-full rounded-2xl'}
+        follow
+        className={isRow ? 'aspect-square w-20 self-start rounded-2xl' : 'aspect-square w-full rounded-2xl'}
       >
         {soldOut ? (
           <View className="absolute inset-0 items-center justify-center bg-black/45">
@@ -64,7 +65,7 @@ function FoodCardComponent({
       <View className={cn('flex-1', isRow ? 'ml-3' : 'mt-3')}>
         <View className="flex-row items-start justify-between gap-2">
           <Text
-            numberOfLines={isRow ? 1 : 2}
+            numberOfLines={2}
             className="flex-1 text-sm font-bold text-text-primary"
           >
             {item.name}
@@ -92,8 +93,8 @@ function FoodCardComponent({
           </View>
         ) : null}
 
-        <View className="mt-2 flex-row items-center justify-between">
-          <Text className="text-sm font-bold text-brand-500">
+        <View className="mt-2 flex-row flex-wrap items-center justify-between gap-2">
+          <Text className="text-sm font-bold text-brand-700">
             {freeAddon ? t('catalog.free') : formatMoney(item.base_price)}
           </Text>
 

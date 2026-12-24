@@ -1,9 +1,8 @@
-import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { CategoryTile } from '@/lib/query/hooks';
-import { FOOD_BLURHASH } from '@/lib/constants/images';
+import { FoodImage } from './FoodImage';
 
 interface Props {
   categories: CategoryTile[];
@@ -46,16 +45,9 @@ export function CategoryRail({ categories, onSelect }: Props) {
           onPress={() => onSelect(category.slug)}
           className="w-28 overflow-hidden rounded-2xl border border-border bg-surface active:opacity-80"
         >
-          <View className="h-20 w-full bg-surface-muted">
+          <View className="aspect-square w-full bg-surface-muted">
             {category.imageUrl ? (
-              <Image
-                source={{ uri: category.imageUrl }}
-                placeholder={{ blurhash: FOOD_BLURHASH }}
-                contentFit="cover"
-                transition={200}
-                cachePolicy="memory-disk"
-                style={{ width: '100%', height: '100%' }}
-              />
+              <FoodImage uri={category.imageUrl} cover className="h-full w-full" />
             ) : (
               // A category with no photographed dish still gets a tile — an
               // empty-looking gap reads as a loading failure.

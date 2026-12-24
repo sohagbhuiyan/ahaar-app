@@ -6,6 +6,7 @@
  */
 import * as addons from './addons';
 import * as auth from './auth';
+import * as builder from './builder';
 import * as cart from './cart';
 import * as chat from './chat';
 import * as foods from './foods';
@@ -26,6 +27,7 @@ import * as tracking from './tracking';
 export const api = {
   addons,
   auth,
+  builder,
   cart,
   chat,
   foods,
@@ -47,6 +49,7 @@ export const api = {
 export {
   addons,
   auth,
+  builder,
   cart,
   chat,
   foods,

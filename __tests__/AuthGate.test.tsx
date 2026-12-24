@@ -7,7 +7,7 @@ import { resetProfileCompletionPrompt } from '@/components/shared/ProfileComplet
 import { apiClient, setAuthToken } from '@/lib/api/client';
 import { getProfile } from '@/lib/api/endpoints/profile';
 import type { User } from '@/lib/api/types/auth';
-import { useAuthStore } from '@/lib/store';
+import { useAuthStore, useCartStore } from '@/lib/store';
 
 const mockPush = jest.fn();
 const mockDismissTo = jest.fn();
@@ -109,6 +109,31 @@ describe('AuthGate', () => {
     mockSegments = ['(auth)', 'verify-email'];
     await renderGate();
     expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('returns someone who left checkout to sign in, with everything they chose', async () => {
+    useCartStore.getState().clear();
+    useCartStore.getState().choosePlan({ kind: 'custom' });
+    useCartStore.getState().setDates(['2027-01-03']);
+    useCartStore.getState().resumeAfterLogin();
+
+    mockSegments = ['(auth)', 'verify-email'];
+    await renderGate();
+    expect(mockDismissTo).toHaveBeenCalledWith('/checkout');
+    expect(useCartStore.getState()).toMatchObject({
+      source: { kind: 'custom' },
+      dates: ['2027-01-03'],
+      resumeAt: null,
+    });
+  });
+
+  it('forgets the way back once signed in on the checkout itself', async () => {
+    useCartStore.getState().choosePlan({ kind: 'custom' });
+    useCartStore.getState().resumeAfterLogin();
+    mockSegments = ['checkout'];
+    await renderGate();
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(useCartStore.getState().resumeAt).toBeNull();
   });
 
   it('sends a purchase refused with 403 profile_incomplete to complete-profile', async () => {

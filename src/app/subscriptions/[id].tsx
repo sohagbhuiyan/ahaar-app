@@ -7,7 +7,9 @@ import { toast } from 'sonner-native';
 
 import {
   DeliveryAddressBlock,
+  CashPlanCard,
   ManualPaymentCard,
+  MealAddressSheet,
   NextCycleCard,
   OfflineBanner,
   QuotaMeterList,
@@ -28,7 +30,7 @@ import {
 import { weekForDate } from '@/lib/api/endpoints/quota';
 import { isApiError } from '@/lib/api/types/common';
 import type { Delivery, SubscriptionStatus } from '@/lib/api/types/subscription';
-import { isPayable, paymentResultHref } from '@/lib/payments';
+import { chargedTotal, isPayable, paymentResultHref } from '@/lib/payments';
 import {
   useOpenCheckout,
   usePauseSubscription,
@@ -38,7 +40,8 @@ import {
   useSubscriptionDeliveries,
 } from '@/lib/query/hooks';
 import { slotWindow } from '@/lib/slots';
-import { formatLongDate, formatMoney, formatShortDate, todayISO } from '@/lib/utils';
+import { allergenLabelKey, humanise } from '@/lib/constants/diet';
+import { cn, formatLongDate, formatMoney, formatShortDate, todayISO } from '@/lib/utils';
 import { orderRef } from '@/lib/orderNumber';
 
 const STATUS_VARIANT: Record<SubscriptionStatus, BadgeVariant> = {
@@ -94,6 +97,7 @@ export default function SubscriptionDetailScreen() {
   const resume = useResumeSubscription(subscription?.id ?? 0);
 
   const [pendingPause, setPendingPause] = useState<Delivery | null>(null);
+  const [addressTarget, setAddressTarget] = useState<number | 'all' | null>(null);
 
   if (isLoading) {
     return (
@@ -122,6 +126,10 @@ export default function SubscriptionDetailScreen() {
   }
 
   const meals = subscription.slots;
+
+  const canMoveMeals = ['pending', 'scheduled', 'active', 'paused'].includes(subscription.status);
+  // One address for everything, or a line per meal once they differ.
+  const splitAddress = meals.some((m) => m.address_id !== subscription.address_id);
   const awaitingPayment = isPayable(subscription.payment);
   // `weekForDate` mirrors the backend's `QuotaService::weekFor()`, which counts
   // forward from the start date and so returns 0 or less for a plan that hasn't
@@ -172,6 +180,7 @@ export default function SubscriptionDetailScreen() {
         {/* Nothing is generated until the payment settles, so an unpaid
             subscription looks identical to a broken one unless we say so. */}
         <ManualPaymentCard payment={subscription.payment} className="mb-4" />
+        <CashPlanCard plan={subscription} className="mb-4" />
 
         {/* Renew from 3 days before the end, restart once ended; then the
             queued (or unpaid) next cycle. */}
@@ -232,7 +241,7 @@ export default function SubscriptionDetailScreen() {
               </View>
 
               <Badge
-                label={t(`common.status.${subscription.status}`, { defaultValue: subscription.status })}
+                label={subscription.awaiting_acceptance ? t('account.cashPlan.status') : t(`common.status.${subscription.status}`, { defaultValue: subscription.status })}
                 variant={STATUS_VARIANT[subscription.status] ?? 'muted'}
                 className="capitalize"
               />
@@ -276,17 +285,82 @@ export default function SubscriptionDetailScreen() {
               />
             ) : null}
 
-            <DeliveryAddressBlock
-              address={subscription.delivery_address}
-              className="mt-3"
-            />
+            {subscription.avoid_allergens.length > 0 ? (
+              <Row
+                label={t('builder.allergies.short')}
+                value={subscription.avoid_allergens
+                  .map((a) => t(allergenLabelKey(a), { defaultValue: humanise(a) }))
+                  .join(', ')}
+              />
+            ) : null}
+
+            {splitAddress ? null : (
+              <DeliveryAddressBlock address={subscription.delivery_address} className="mt-3" />
+            )}
+            {meals.length > 1 && (splitAddress || canMoveMeals) ? (
+              <View className="mt-3 overflow-hidden rounded-2xl border border-border">
+                {meals.map((meal, index) => (
+                  <Pressable
+                    key={meal.id}
+                    testID={`change-address-${meal.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('builder.checkout.mealAddressTitle', { meal: meal.name })}
+                    disabled={!canMoveMeals}
+                    onPress={() => setAddressTarget(meal.id)}
+                    className={cn(
+                      'min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-surface-muted',
+                      index > 0 && 'border-t border-border',
+                    )}
+                  >
+                    <View className="flex-1">
+                      <Text className="text-sm font-semibold text-text-primary">{meal.name}</Text>
+                      <Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">
+                        {meal.delivery_address
+                          ? [meal.delivery_address.label, meal.delivery_address.formatted]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : '—'}
+                      </Text>
+                    </View>
+                    {canMoveMeals ? (
+                      <Text className="text-xs font-bold text-brand-700">
+                        {t('builder.checkout.changeAddress')}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {canMoveMeals ? (
+              <Button
+                testID="change-address-all"
+                label={t('account.mealAddress.changeAll')}
+                variant="ghost"
+                size="sm"
+                fullWidth={false}
+                className="mt-1 self-start"
+                onPress={() => setAddressTarget('all')}
+              />
+            ) : null}
 
             <Separator className="my-4" />
 
+            {subscription.payment_fee > 0 ? (
+              <View testID="subscription-payment-fee" className="mb-2 gap-1">
+                <Row
+                  label={t('builder.checkout.planPrice')}
+                  value={formatMoney(subscription.price_paid)}
+                />
+                <Row
+                  label={t('ordering.cart.cardFee')}
+                  value={formatMoney(subscription.payment_fee)}
+                />
+              </View>
+            ) : null}
             <View className="flex-row items-center justify-between">
               <Text className="text-base font-bold text-text-primary">{t('account.paid')}</Text>
-              <Text className="text-xl font-bold text-brand-500">
-                {formatMoney(subscription.price_paid)}
+              <Text testID="subscription-paid" className="text-xl font-bold text-brand-500">
+                {formatMoney(chargedTotal(subscription.price_paid, subscription.payment_fee))}
               </Text>
             </View>
 
@@ -320,39 +394,33 @@ export default function SubscriptionDetailScreen() {
           </View>
         </Card>
 
-        {/* ── This week's allowance ───────────────────────────────────────── */}
-        <View className="mt-6">
-          <Text className="mb-1 text-lg font-bold text-text-primary">
-            {hasStarted
-              ? t('account.subscription.thisWeekAllowance')
-              : t('account.subscription.firstWeekAllowance')}
-          </Text>
-          <Text className="mb-3 text-xs text-text-muted">
-            {hasStarted
-              ? t('account.subscription.allowanceHint', { week: currentWeek })
-              : t('account.subscription.allowanceNotStarted', {
-                  date: formatLongDate(subscription.start_date),
-                })}
-          </Text>
+        {/* ── This week's allowance ─ only on plans that still have dish limits. */}
+        {quotaLoading || (quotas && quotas.length > 0) ? (
+          <View className="mt-6">
+            <Text className="mb-1 text-lg font-bold text-text-primary">
+              {hasStarted
+                ? t('account.subscription.thisWeekAllowance')
+                : t('account.subscription.firstWeekAllowance')}
+            </Text>
+            <Text className="mb-3 text-xs text-text-muted">
+              {hasStarted
+                ? t('account.subscription.allowanceHint', { week: currentWeek })
+                : t('account.subscription.allowanceNotStarted', {
+                    date: formatLongDate(subscription.start_date),
+                  })}
+            </Text>
 
-          {quotaLoading ? (
-            <SkeletonText lines={4} />
-          ) : !quotas || quotas.length === 0 ? (
-            <Card>
-              <View className="p-5">
-                <Text className="text-sm text-text-secondary">
-                  {t('account.subscription.noLimits')}
-                </Text>
-              </View>
-            </Card>
-          ) : (
-            <Card>
-              <View className="p-5">
-                <QuotaMeterList quotas={quotas} weekNumber={currentWeek} />
-              </View>
-            </Card>
-          )}
-        </View>
+            {quotaLoading ? (
+              <SkeletonText lines={4} />
+            ) : (
+              <Card>
+                <View className="p-5">
+                  <QuotaMeterList quotas={quotas ?? []} weekNumber={currentWeek} />
+                </View>
+              </Card>
+            )}
+          </View>
+        ) : null}
 
         {/* ── Upcoming days ───────────────────────────────────────────────── */}
         <View className="mt-6">
@@ -393,7 +461,7 @@ export default function SubscriptionDetailScreen() {
                   );
 
                 const paused = dayMeals.every((d) => d.status === 'paused');
-                const swapped = dayMeals.some((d) => d.is_customized);
+                const swapped = dayMeals.some((d) => d.was_swapped || d.is_customized);
                 // Pause needs every meal still open: the API refuses the whole
                 // day if any one of them has closed.
                 const canPause = dayMeals.every((d) => d.before_cutoff);
@@ -419,17 +487,19 @@ export default function SubscriptionDetailScreen() {
                         {dayMeals.map((meal) => (
                           <Text
                             key={meal.id}
-                            numberOfLines={1}
+                            numberOfLines={2}
                             className="mt-0.5 text-xs text-text-muted"
                           >
                             <Text className="font-semibold">
                               {t('account.subscription.mealLabel', { name: meal.slot?.name ?? t('account.meal') })}{' '}
                             </Text>
-                            {(meal.items ?? [])
-                              .filter((i) => !i.is_addon)
-                              .map((i) => i.menu_item?.name)
-                              .filter(Boolean)
-                              .join(' · ') || t('account.menuTbc')}
+                            {meal.box?.name ||
+                              (meal.items ?? [])
+                                .filter((i) => !i.is_addon)
+                                .map((i) => i.menu_item?.name)
+                                .filter(Boolean)
+                                .join(' · ') ||
+                              t('account.menuTbc')}
                           </Text>
                         ))}
                       </View>
@@ -507,6 +577,12 @@ export default function SubscriptionDetailScreen() {
           />
         </View>
       </ScrollView>
+
+      <MealAddressSheet
+        subscription={subscription}
+        target={addressTarget}
+        onClose={() => setAddressTarget(null)}
+      />
 
       <AlertDialog
         open={pendingPause !== null && pendingPause.status !== 'paused'}

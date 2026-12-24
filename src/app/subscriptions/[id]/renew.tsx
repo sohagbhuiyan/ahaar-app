@@ -15,6 +15,7 @@ import {
   ScreenHeader,
 } from '@/components/shared';
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
+import { ChargeSummary } from '@/components/subscribe/ChargeSummary';
 import { Button, Card, EmptyState, ErrorState, InlineError, Separator, Skeleton } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
 import type { NextCycle, Subscription } from '@/lib/api/types/subscription';
@@ -22,12 +23,14 @@ import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
 import { useFormatters } from '@/lib/i18n/format';
 import { uuidV4 } from '@/lib/id';
 import {
+  chargedTotal,
   submitGateway,
   effectiveMethod,
   isCashAllowedForAmount,
   isPayable,
   MANUAL_GATEWAY,
   openWhatsApp,
+  orderPaymentFee,
   paymentOptions,
   paymentResultHref,
   type PayMethod,
@@ -71,7 +74,7 @@ export default function RenewPlanScreen() {
   // One key per visit: a double tap or a retry is the same renewal and payment.
   const [idempotencyKey] = useState(() => `renew-${id}-${uuidV4()}`);
 
-  const { data: addresses } = useAddresses();
+  const { data: addresses, isError: addressesFailed } = useAddresses();
   const [addressId, setAddressId] = useState<number | null>(null);
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [chosenStart, setChosenStart] = useState<string | null>(null);
@@ -149,7 +152,9 @@ export default function RenewPlanScreen() {
     ? formatDate(ctx.deadline_at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     : null;
   const blockedByDues = !!holdNotice || refusal?.kind === 'dues_outstanding';
-  const canSubmit = !!startDate && !!selected && !renew.isPending && !isFetching && !blockedByDues;
+  // Without a readable list the server uses the default address.
+  const addressChosen = effectiveAddressId !== null || !!addressesFailed;
+  const canSubmit = !!startDate && addressChosen && !!selected && !renew.isPending && !isFetching && !blockedByDues;
 
   const options = paymentOptions({
     methods: paymentMethods,
@@ -159,6 +164,12 @@ export default function RenewPlanScreen() {
     cashRestricted: !!profile?.account_standing?.cash_blocked,
   });
   const chosen = effectiveMethod(picked, options);
+  const needsAddress = !!addresses && !addressChosen;
+  // Only for card, and only once the address is settled. The server prices it again.
+  const cardFee = addressChosen
+    ? orderPaymentFee(chosen, null, paymentMethods?.moyasar?.subscription_fee)
+    : 0;
+  const charged = chargedTotal(ctx.price, cardFee);
 
   const submit = () => {
     if (!canSubmit) return;
@@ -283,6 +294,7 @@ export default function RenewPlanScreen() {
                     <Text className="text-sm font-bold text-text-primary">{p.name}</Text>
                     <Text className="text-xs text-text-secondary">
                       {t('common.units.day', { count: p.duration_days })}
+                      {p.is_custom ? ` · ${t('builder.ownPlan')}` : ''}
                       {p.is_current ? ` · ${t('account.renewal.samePlan')}` : ''}
                     </Text>
                   </View>
@@ -352,7 +364,7 @@ export default function RenewPlanScreen() {
               </Text>
               <Separator className="my-4" />
               <View className="flex-row items-center justify-between">
-                <Text className="text-base font-bold text-text-primary">{t('ordering.total')}</Text>
+                <Text className="text-base font-bold text-text-primary">{t('builder.checkout.planPrice')}</Text>
                 <Text className="text-xl font-bold text-brand-500">{formatMoney(ctx.price)}</Text>
               </View>
             </View>
@@ -361,17 +373,20 @@ export default function RenewPlanScreen() {
       </ScrollView>
 
       <View className="border-t border-border px-5 pb-6 pt-4">
+        <ChargeSummary price={ctx.price} fee={cardFee} total={charged} testID="renew" />
         <Button
           testID="renew-submit"
           label={
-            ctx.restart
-              ? t('account.renewal.restartFor', { amount: formatMoney(ctx.price) })
-              : t('account.renewal.renewFor', { amount: formatMoney(ctx.price) })
+            needsAddress
+              ? t('builder.checkout.addAddress')
+              : ctx.restart
+                ? t('account.renewal.restartFor', { amount: formatMoney(charged) })
+                : t('account.renewal.renewFor', { amount: formatMoney(charged) })
           }
           size="lg"
           loading={renew.isPending}
-          disabled={!canSubmit}
-          onPress={submit}
+          disabled={needsAddress ? false : !canSubmit}
+          onPress={needsAddress ? () => setAddressFormOpen(true) : submit}
         />
       </View>
 
@@ -394,6 +409,8 @@ function asNextCycle(s: Subscription): NextCycle {
     start_date: s.start_date,
     end_date: s.end_date,
     price_paid: s.price_paid,
+    awaiting_acceptance: s.awaiting_acceptance,
+    cash_to_collect: s.cash_to_collect,
     payment: s.payment,
   };
 }

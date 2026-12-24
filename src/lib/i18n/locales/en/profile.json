@@ -42,7 +42,7 @@
     "accountDeleteFailed": "Could not delete account. Please check your credentials or try again later."
   },
   "dietaryPreferences": "Dietary preferences",
-  "dietaryHint": "Applied automatically when you swap a dish — anything you avoid is removed from the options you're offered.",
+  "dietaryHint": "Plans and meal boxes with anything you avoid are left out when you build a subscription.",
   "iPrefer": "I prefer",
   "iAvoid": "I avoid",
   "diet": {
@@ -57,13 +57,18 @@
       "spicy": "Spicy"
     },
     "allergens": {
-      "gluten": "Gluten",
-      "dairy": "Dairy",
-      "eggs": "Eggs",
+      "beef": "Beef",
+      "chicken": "Chicken",
+      "mutton": "Mutton / Lamb",
       "fish": "Fish",
-      "shellfish": "Shellfish",
+      "prawn": "Prawn / Shrimp",
+      "crab": "Crab",
+      "shellfish": "Other shellfish",
+      "eggs": "Eggs",
+      "dairy": "Milk & dairy",
+      "gluten": "Wheat (gluten)",
       "peanuts": "Peanuts",
-      "tree_nuts": "Tree nuts",
+      "tree_nuts": "Nuts (cashew, almond…)",
       "soy": "Soy",
       "sesame": "Sesame",
       "mustard": "Mustard",
@@ -72,7 +77,11 @@
     },
     "noneSet": "None set",
     "avoiding": "avoiding {{list}}",
-    "listSeparator": ", "
+    "listSeparator": ", ",
+    "groups": {
+      "meat": "Meat & seafood",
+      "other": "Other foods"
+    }
   },
   "preferredMealTime": "Preferred meal time",
   "preferredMealHint": "Pre-selected when you order or subscribe.",

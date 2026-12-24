@@ -14,6 +14,15 @@
 import i18n from '../i18n';
 import { composeAddress } from '../location/address';
 import type {
+  BoxOption,
+  BuilderBoxes,
+  BuilderMatches,
+  BuilderOptions,
+  BuilderType,
+  MealBox,
+  SubscriptionQuote,
+} from './types/builder';
+import type {
   Address,
   DeliveryAddress,
   CatalogVideo,
@@ -22,6 +31,7 @@ import type {
   MediaImage,
   MenuItem,
   Plan,
+  PlanBoxDay,
   PlanMenuEntryType,
   PlanQuotaSummary,
   PlanScheduleDay,
@@ -32,10 +42,13 @@ import type {
 import type { Order, OrderItem, Payment } from './types/order';
 import type {
   Delivery,
+  AddressChange,
   DeliveryItem,
+  MealSwapState,
   NextCycle,
   RenewalContext,
   RenewalSummary,
+  ServedBox,
   Subscription,
   SubscriptionQuota,
 } from './types/subscription';
@@ -55,7 +68,7 @@ import type {
   SchedulePlate,
   SubscriptionSchedule,
   SwapBlockedReason,
-  SwapPosition,
+  SwapMeal,
   SwapTarget,
 } from './types/swap';
 import type { FoodPackage } from './types/package';
@@ -198,6 +211,19 @@ function normalizePlanQuota(raw: Raw): PlanQuotaSummary {
  * means "the API wasn't asked", not "empty". They stay `undefined` rather than
  * defaulting to `[]` so the UI can tell the two apart.
  */
+function normalizePlanBoxDay(raw: Raw): PlanBoxDay {
+  const dayNumber = toNumber(raw.day_number) || 1;
+  return {
+    day_number: dayNumber,
+    day_name: (raw.day_name as string) ?? dayNameFallback(dayNumber),
+    slots: ((raw.slots as Raw[] | null) ?? []).map((slot) => ({
+      slot_id: slot.slot_id as number,
+      slot: slot.slot ? normalizePlanSlot(slot.slot as Raw) : undefined,
+      boxes: ((slot.boxes as Raw[] | null) ?? []).map(normalizeMealBox),
+    })),
+  };
+}
+
 /** A string with something in it, else null — never "" or "   ". */
 function nonBlank(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
@@ -218,6 +244,9 @@ export function normalizePlan(raw: Raw): Plan {
     duration_days: raw.duration_days as number,
     price: toNumber(raw.price),
     currency: (raw.currency as string) ?? FALLBACK_CURRENCY,
+    subscription_type: (raw.subscription_type as string | null) ?? null,
+    is_custom: raw.is_custom === true,
+    box_menu: Array.isArray(raw.box_menu) ? (raw.box_menu as Raw[]).map(normalizePlanBoxDay) : undefined,
     slots: Array.isArray(slots) ? slots.map(normalizePlanSlot) : undefined,
     schedule: Array.isArray(schedule) ? schedule.map(normalizeScheduleDay) : undefined,
     quotas: Array.isArray(quotas) ? quotas.map(normalizePlanQuota) : undefined,
@@ -282,6 +311,8 @@ export function normalizeMenuItem(raw: Raw): MenuItem {
     base_price: toNumber(raw.base_price),
     dietary_tags: (raw.dietary_tags as string[] | null) ?? [],
     allergens: (raw.allergens as string[] | null) ?? [],
+    // Absent on an older backend, which reads as "we don't know".
+    allergens_declared: raw.allergens_declared === true,
     is_addon: Boolean(raw.is_addon),
     // Left undefined when absent so "free" / "paid" / "unknown" stay distinct.
     // The API does not send this yet â€” see types/addons.ts.
@@ -478,16 +509,26 @@ export function normalizeSubscription(raw: Raw): Subscription {
     // undefined: a subscription always covers at least one meal, so an empty
     // list means "the API didn't send them", which reads the same to the UI as
     // "none" and is safer than a crash on `.map`.
-    slots: (slots ?? []).map(normalizeDeliverySlot),
+    slots: (slots ?? []).map((slot) => ({
+      ...normalizeDeliverySlot(slot),
+      address_id: (slot.address_id as number | null) ?? null,
+      delivery_address: normalizeDeliveryAddress(slot.delivery_address),
+    })),
+    subscription_type: (raw.subscription_type as string | null) ?? null,
+    delivery_dates: Array.isArray(raw.delivery_dates) ? (raw.delivery_dates as string[]) : null,
+    avoid_allergens: (raw.avoid_allergens as string[] | null) ?? [],
     status: raw.status as Subscription['status'],
     start_date: (raw.start_date as string) ?? '',
     end_date: (raw.end_date as string) ?? '',
     original_end_date: (raw.original_end_date as string) ?? '',
     price_paid: toNumber(raw.price_paid),
+    payment_fee: toNumber(raw.payment_fee ?? 0),
     activated_at: (raw.activated_at as string | null) ?? null,
     cancelled_at: (raw.cancelled_at as string | null) ?? null,
     cancellation_reason: (raw.cancellation_reason as string | null) ?? null,
     payment: payment ? normalizePayment(payment) : undefined,
+    awaiting_acceptance: raw.awaiting_acceptance === true,
+    cash_to_collect: raw.cash_to_collect != null ? toNumber(raw.cash_to_collect) : null,
     renewed_from_id: (raw.renewed_from_id as number | null | undefined) ?? null,
     next_cycle: raw.next_cycle ? normalizeNextCycle(raw.next_cycle as Raw) : null,
     renewal: raw.renewal ? normalizeRenewalSummary(raw.renewal as Raw) : null,
@@ -518,6 +559,8 @@ export function normalizeNextCycle(raw: Raw): NextCycle {
     end_date: (raw.end_date as string) ?? '',
     price_paid: toNumber(raw.price_paid),
     payment: payment ? normalizePayment(payment) : undefined,
+    awaiting_acceptance: raw.awaiting_acceptance === true,
+    cash_to_collect: raw.cash_to_collect != null ? toNumber(raw.cash_to_collect) : null,
   };
 }
 
@@ -538,6 +581,7 @@ export function normalizeRenewalContext(raw: Raw): RenewalContext {
       duration_days: toNumber(p.duration_days),
       price: toNumber(p.price),
       is_current: p.is_current === true,
+      is_custom: p.is_custom === true,
     })),
     address_id: (raw.address_id as number | null) ?? null,
     proposed_start: (raw.proposed_start as string | null) ?? null,
@@ -578,19 +622,39 @@ export function normalizeDeliveryItem(raw: Raw): DeliveryItem {
     is_default: Boolean(raw.is_default),
     source: raw.source as DeliveryItem['source'],
     package: pkg ? { id: pkg.id as number, name: pkg.name as string } : null,
+  };
+}
 
-    // Swap state. `can_swap` is the server's whole answer — cutoff, lock and
-    // category swappability folded into one boolean — so it is read, never
-    // recomputed. A payload without these fields (an older backend) must read
-    // as "not swappable" rather than as permission.
-    swap_locked: Boolean(raw.swap_locked),
-    swap_locked_at: (raw.swap_locked_at as string | null) ?? null,
-    was_swapped: Boolean(raw.was_swapped),
-    swapped_from: (raw.swapped_from as string | null) ?? null,
-    can_swap: Boolean(raw.can_swap),
-    swap_blocked_reason:
-      (raw.swap_blocked_reason as DeliveryItem['swap_blocked_reason']) ?? null,
+/** The box on a scheduled meal; null on an older dish-by-dish one. */
+function normalizeServedBox(raw: unknown): ServedBox | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const box = raw as Raw;
+  return {
+    id: box.id as number,
+    name: (box.name as string | null) ?? '',
+    image_url: (box.image_url as string | null) ?? null,
+    items: ((box.items as Raw[] | null) ?? []).map((item) => ({
+      menu_item_id: (item.menu_item_id as number | null) ?? null,
+      name: (item.name as string | null) ?? '',
+      image_url: (item.image_url as string | null) ?? null,
+      quantity: toNumber(item.quantity) || 1,
+    })),
+  };
+}
+
+/**
+ * `can_swap` is the server's whole answer (cutoff, lock and partners folded into
+ * one boolean), so it is read, never recomputed. A payload without it reads as
+ * "not swappable" rather than as permission.
+ */
+function normalizeMealSwapState(raw: Raw): MealSwapState {
+  return {
+    box: normalizeServedBox(raw.box),
+    can_swap: raw.can_swap === true,
+    swap_blocked_reason: (raw.swap_blocked_reason as SwapBlockedReason | null) ?? null,
     swap_blocked_message: (raw.swap_blocked_message as string | null) ?? null,
+    was_swapped: raw.was_swapped === true,
+    swapped_from: (raw.swapped_from as string | null) ?? null,
   };
 }
 
@@ -610,6 +674,7 @@ export function normalizeDelivery(raw: Raw): Delivery {
     before_cutoff: Boolean(raw.before_cutoff),
     is_trackable: Boolean(raw.is_trackable),
     delivered_at: (raw.delivered_at as string | null) ?? null,
+    ...normalizeMealSwapState(raw),
     items: items?.map(normalizeDeliveryItem),
   };
 }
@@ -640,50 +705,35 @@ export function normalizeQuota(raw: Raw): SubscriptionQuota {
 
 // â”€â”€ Swap options â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export function normalizeSwapTarget(raw: Raw): SwapTarget {
+function normalizeSwapMeal(raw: Raw): SwapMeal {
   return {
-    item_id: raw.item_id as number,
     delivery_id: raw.delivery_id as number,
     delivery_date: (raw.delivery_date as string) ?? '',
     slot_id: (raw.slot_id as number | null) ?? null,
     slot_name: (raw.slot_name as string | null) ?? null,
-    menu_item_id: raw.menu_item_id as number,
-    name: (raw.name as string | null) ?? null,
-    image_url: (raw.image_url as string | null) ?? null,
-    quantity: toNumber(raw.quantity),
-    eligible: Boolean(raw.eligible),
-    reason: (raw.reason as SwapBlockedReason | null) ?? null,
-    message: (raw.message as string | null) ?? null,
-  };
-}
-
-export function normalizeSwapPosition(raw: Raw): SwapPosition {
-  const targets = (raw.targets as Raw[] | undefined) ?? [];
-  return {
-    item_id: raw.item_id as number,
-    delivery_id: raw.delivery_id as number,
-    menu_item_id: raw.menu_item_id as number,
-    name: (raw.name as string | null) ?? null,
-    category_id: raw.category_id as number,
-    category_name: (raw.category_name as string | null) ?? null,
-    quantity: toNumber(raw.quantity),
-    is_addon: Boolean(raw.is_addon),
-    week_number: toNumber(raw.week_number),
-    can_swap: Boolean(raw.can_swap),
-    blocked_reason: (raw.blocked_reason as SwapBlockedReason | null) ?? null,
-    blocked_message: (raw.blocked_message as string | null) ?? null,
-    targets: targets.map(normalizeSwapTarget),
+    box: normalizeServedBox(raw.box),
+    dishes: ((raw.dishes as Raw[] | null) ?? []).map((dish) => ({
+      name: (dish.name as string | null) ?? '',
+      quantity: toNumber(dish.quantity) || 1,
+    })),
   };
 }
 
 export function normalizeSwapOptions(raw: Raw): DeliverySwapOptions {
-  const positions = (raw.positions as Raw[] | undefined) ?? [];
   return {
-    delivery_id: raw.delivery_id as number,
-    delivery_date: (raw.delivery_date as string) ?? '',
-    before_cutoff: Boolean(raw.before_cutoff),
+    ...normalizeSwapMeal(raw),
     cutoff_at: (raw.cutoff_at as string | null) ?? null,
-    positions: positions.map(normalizeSwapPosition),
+    can_swap: raw.can_swap === true,
+    blocked_reason: (raw.blocked_reason as SwapBlockedReason | null) ?? null,
+    blocked_message: (raw.blocked_message as string | null) ?? null,
+    targets: ((raw.targets as Raw[] | null) ?? []).map(
+      (target): SwapTarget => ({
+        ...normalizeSwapMeal(target),
+        eligible: target.eligible === true,
+        reason: (target.reason as SwapBlockedReason | null) ?? null,
+        message: (target.message as string | null) ?? null,
+      }),
+    ),
   };
 }
 
@@ -704,11 +754,6 @@ function normalizeSchedulePlate(raw: Raw): SchedulePlate {
     is_free_addon: Boolean(raw.is_free_addon),
     source: (raw.source as string) ?? 'plan',
     package: pkg ? { id: pkg.id as number, name: pkg.name as string } : null,
-    was_swapped: Boolean(raw.was_swapped),
-    original_name: (raw.original_name as string | null) ?? null,
-    can_swap: Boolean(raw.can_swap),
-    swap_blocked_reason: (raw.swap_blocked_reason as SwapBlockedReason | null) ?? null,
-    swap_blocked_message: (raw.swap_blocked_message as string | null) ?? null,
   };
 }
 
@@ -728,6 +773,8 @@ function normalizeScheduleMeal(raw: Raw): ScheduleMeal {
     cutoff_at: (raw.cutoff_at as string | null) ?? null,
     before_cutoff: Boolean(raw.before_cutoff),
     is_customized: Boolean(raw.is_customized),
+    delivery_address: normalizeDeliveryAddress(raw.delivery_address),
+    ...normalizeMealSwapState(raw),
     items: items.map(normalizeSchedulePlate),
   };
 }
@@ -791,12 +838,16 @@ export function normalizePackage(raw: Raw): FoodPackage {
     image_url: (raw.image_url as string | null) ?? null,
     price: toNumber(raw.price),
     sort_order: toNumber(raw.sort_order),
+    coming_soon: raw.coming_soon === true,
     // Only sent when the API loaded the contents; `null` keeps "no comparison
     // available" distinct from "costs nothing extra".
     a_la_carte_price:
       raw.a_la_carte_price === undefined || raw.a_la_carte_price === null
         ? null
         : toNumber(raw.a_la_carte_price),
+    slot_ids: (raw.slot_ids as number[] | null) ?? [],
+    allergens: (raw.allergens as string[] | null) ?? [],
+    allergens_declared: raw.allergens_declared === true,
     gallery: normalizeGallery(raw.gallery),
     video: normalizeCatalogVideo(raw.video),
     items: (items ?? []).map((item) => ({
@@ -805,6 +856,7 @@ export function normalizePackage(raw: Raw): FoodPackage {
       slug: (item.slug as string | null) ?? null,
       image_url: (item.image_url as string | null) ?? null,
       quantity: toNumber(item.quantity) || 1,
+      allergens: (item.allergens as string[] | null) ?? [],
     })),
   };
 }
@@ -970,5 +1022,137 @@ export function normalizeMediaComment(raw: Raw): MediaComment {
     },
     // Only an explicit `true` — a missing flag must never offer "Delete".
     is_mine: raw.is_mine === true,
+  };
+}
+
+/** What `PATCH /subscriptions/{id}/address` did; `kept` lists the meals it could not move. */
+export function normalizeAddressChange(raw: unknown): AddressChange {
+  const change = (raw as Raw | null | undefined) ?? {};
+  return {
+    updated: toNumber(change.updated),
+    kept: Array.isArray(change.kept) ? change.kept.length : 0,
+  };
+}
+
+// ── Subscription builder ─────────────────────────────────────────────────────
+
+export function normalizeMealBox(raw: Raw): MealBox {
+  return {
+    id: raw.id as number,
+    name: (raw.name as string | null) ?? '',
+    description: nonBlank(raw.description),
+    image_url: (raw.image_url as string | null) ?? null,
+    subscription_type: (raw.subscription_type as string | null) ?? null,
+    allergens: (raw.allergens as string[] | null) ?? [],
+    allergens_declared: raw.allergens_declared === true,
+    items: ((raw.items as Raw[] | null) ?? []).map((item) => ({
+      menu_item_id: item.menu_item_id as number,
+      name: (item.name as string | null) ?? '',
+      image_url: (item.image_url as string | null) ?? null,
+      quantity: toNumber(item.quantity) || 1,
+      allergens: (item.allergens as string[] | null) ?? [],
+    })),
+  };
+}
+
+function normalizeBuilderType(raw: Raw): BuilderType {
+  const prices = (raw.price_per_day as Record<string, unknown> | null) ?? {};
+  return {
+    slug: raw.slug as string,
+    name: (raw.name as string | null) ?? (raw.slug as string),
+    description: nonBlank(raw.description),
+    min_items: toNullableNumber(raw.min_items),
+    max_items: toNullableNumber(raw.max_items),
+    price_per_day: Object.fromEntries(
+      Object.entries(prices).map(([meals, price]) => [meals, toNullableNumber(price)]),
+    ),
+    available: raw.available === true,
+  };
+}
+
+export function normalizeBuilderOptions(raw: Raw): BuilderOptions {
+  const days = (raw.days as Raw | null) ?? {};
+  return {
+    allergens: (raw.allergens as string[] | null) ?? [],
+    meals: normalizeList((raw.meals as Raw[] | null) ?? [], normalizeDeliverySlot),
+    types: ((raw.types as Raw[] | null) ?? []).map(normalizeBuilderType),
+    days: {
+      presets: ((days.presets as unknown[] | null) ?? []).map(toNumber),
+      min: toNumber(days.min) || 1,
+      max: toNumber(days.max) || 60,
+    },
+  };
+}
+
+export function normalizeBuilderMatches(raw: Raw): BuilderMatches {
+  const custom = raw.custom as Raw | null | undefined;
+  return {
+    plans: ((raw.plans as Raw[] | null) ?? []).map((plan) => {
+      const matches = (plan.matches as Raw | null) ?? {};
+      return {
+        ...normalizePlan(plan),
+        matches: {
+          type: matches.type === true,
+          meals: matches.meals === true,
+          days: matches.days === true,
+        },
+        is_match: plan.is_match === true,
+      };
+    }),
+    custom: custom
+      ? {
+          available: custom.available === true,
+          price: toNullableNumber(custom.price),
+          price_per_day: toNullableNumber(custom.price_per_day),
+          meals: ((custom.meals as Raw[] | null) ?? []).map((meal) => ({
+            slot_id: meal.slot_id as number,
+            boxes: toNumber(meal.boxes),
+          })),
+        }
+      : null,
+  };
+}
+
+export function normalizeBuilderBoxes(raw: Raw): BuilderBoxes {
+  return {
+    meals: normalizeList((raw.meals as Raw[] | null) ?? [], normalizeDeliverySlot),
+    boxes: ((raw.boxes as Raw[] | null) ?? []).map(normalizeMealBox),
+    options: ((raw.options as Raw[] | null) ?? []).map(
+      (option): BoxOption => ({
+        day_number: (option.day_number as number | null) ?? null,
+        slot_id: option.slot_id as number,
+        box_ids: (option.box_ids as number[] | null) ?? [],
+        hidden_count: toNumber(option.hidden_count),
+      }),
+    ),
+    first_date: (raw.first_date as string | null) ?? null,
+    last_date: (raw.last_date as string | null) ?? null,
+  };
+}
+
+export function normalizeQuote(raw: Raw): SubscriptionQuote {
+  return {
+    plan_id: (raw.plan_id as number | null) ?? null,
+    plan_name: (raw.plan_name as string | null) ?? null,
+    subscription_type: (raw.subscription_type as string | null) ?? null,
+    days: toNumber(raw.days),
+    meals: normalizeList((raw.meals as Raw[] | null) ?? [], normalizeDeliverySlot),
+    start_date: (raw.start_date as string) ?? '',
+    end_date: (raw.end_date as string) ?? '',
+    price: toNumber(raw.price),
+    price_per_day: toNumber(raw.price_per_day),
+    // Left out by an older API: "unknown" is not "free".
+    ...(raw.card_fee != null ? { card_fee: toNumber(raw.card_fee) } : {}),
+    ...(raw.card_total != null ? { card_total: toNumber(raw.card_total) } : {}),
+    boxes: ((raw.boxes as Raw[] | null) ?? []).map(normalizeMealBox),
+    schedule: ((raw.schedule as Raw[] | null) ?? []).map((day) => ({
+      date: (day.date as string) ?? '',
+      pattern_day: toNumber(day.pattern_day) || 1,
+      is_repeat: day.is_repeat === true,
+      meals: ((day.meals as Raw[] | null) ?? []).map((meal) => ({
+        slot_id: meal.slot_id as number,
+        package_id: (meal.package_id as number | null) ?? null,
+      })),
+    })),
   };
 }

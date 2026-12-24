@@ -30,7 +30,7 @@ import {
   useCreateExtraOrder,
   useCreateGuestOrder,
   useOpenCheckout,
-  usePackages,
+  usePackagesOnSale,
   usePaymentMethods,
 } from '@/lib/query/hooks';
 import { cn, formatMoney } from '@/lib/utils';
@@ -135,7 +135,7 @@ export function ExtraOrderSheet({
 }: ExtraProps) {
   const { t } = useTranslation();
   const { data: addons, isLoading } = useAddonCatalogue();
-  const { data: packages, isLoading: packagesLoading } = usePackages();
+  const { data: packages, isLoading: packagesLoading } = usePackagesOnSale();
   const createExtra = useCreateExtraOrder();
 
   /** menu_item_id → quantity. Only non-zero entries are sent. */

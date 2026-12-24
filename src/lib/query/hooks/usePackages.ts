@@ -9,15 +9,29 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as packagesApi from '../../api/endpoints/packages';
 import { isNotFound } from '../../api/types/common';
+import type { FoodPackage } from '../../api/types/package';
 import { queryKeys } from '../keys';
 
 const PACKAGES_STALE_MS = 5 * 60 * 1000;
 
+/** Every box the shop shows, announced ones (`coming_soon`) last. */
 export function usePackages() {
   return useQuery({
     queryKey: queryKeys.packages.list(),
     queryFn: packagesApi.getPackages,
     staleTime: PACKAGES_STALE_MS,
+  });
+}
+
+const onSale = (boxes: FoodPackage[]) => boxes.filter((box) => !box.coming_soon);
+
+/** Only boxes that can be ordered, for anything that adds one to an order. */
+export function usePackagesOnSale() {
+  return useQuery({
+    queryKey: queryKeys.packages.list(),
+    queryFn: packagesApi.getPackages,
+    staleTime: PACKAGES_STALE_MS,
+    select: onSale,
   });
 }
 

@@ -50,6 +50,8 @@ interface Props {
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** Show the scroll bar, for content people should know continues. */
+  scrollBar?: boolean;
 }
 
 /** The sheet never grows past this share of the window; longer content scrolls. */
@@ -111,6 +113,7 @@ export function Sheet({
   footer,
   children,
   className,
+  scrollBar = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -313,7 +316,8 @@ export function Sheet({
       <BottomSheetScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={scrollBar}
+        persistentScrollbar={scrollBar}
         onScroll={handleScroll}
         onLayout={handleScrollLayout}
         contentContainerStyle={{

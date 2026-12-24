@@ -45,7 +45,7 @@ jest.mock('@/lib/query/hooks', () => ({
   useProfile: () => ({ data: { account_standing: null }, refetch: jest.fn() }),
   usePaymentMethods: () => ({
     data: {
-      moyasar: { enabled: true, gateway: 'moyasar', label: 'Card', mode: 'test' },
+      moyasar: { enabled: true, gateway: 'moyasar', label: 'Card', mode: 'test', subscription_fee: '1.00' },
       card: { enabled: true },
       cash: { enabled: false },
       manual: { enabled: mockManualEnabled, subscriptions: true, label: 'bKash / Nagad' },
@@ -228,6 +228,18 @@ describe('renew screen', () => {
     await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('https://pay.test/3', { save: false }));
     // Backed out at the gateway: nothing was bought, so the customer stays to try again.
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('adds the card fee for card only', async () => {
+    mockManualEnabled = true;
+    mockGetRenewal.mockResolvedValue(ctx({ price: 50 }));
+    await show();
+    expect(await screen.findByTestId('renew-fee')).toHaveTextContent(/Card processing fee.*1/);
+    expect(screen.getByTestId('renew-total')).toHaveTextContent(/51/);
+    expect(screen.getByTestId('renew-submit')).toHaveTextContent(/51/);
+    await fireEvent.press(screen.getByTestId('pay-method-manual'));
+    expect(screen.queryByTestId('renew-fee')).toBeNull();
+    expect(screen.getByTestId('renew-submit')).toHaveTextContent(/50/);
   });
 
   it('re-prices for another plan length', async () => {

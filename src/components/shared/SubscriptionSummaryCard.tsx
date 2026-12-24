@@ -5,6 +5,8 @@ import { Badge, Card, Separator, type BadgeVariant } from '@/components/ui';
 import type { Subscription, SubscriptionStatus } from '@/lib/api/types/subscription';
 import { cn, formatLongDate, formatMoney, todayISO } from '@/lib/utils';
 
+import { CashPlanCard } from './CashPlanCard';
+
 interface Props {
   subscription: Subscription;
   /** Extra rows, e.g. a quota meter or an action button. */
@@ -74,7 +76,7 @@ export function SubscriptionSummaryCard({
           </View>
 
           <Badge
-            label={t(STATUS_LABEL[status] ?? `common.status.${status}`, { defaultValue: status })} variant={STATUS_VARIANT[status]} />
+            label={subscription.awaiting_acceptance ? t('account.cashPlan.status') : t(STATUS_LABEL[status] ?? `common.status.${status}`, { defaultValue: status })} variant={STATUS_VARIANT[status]} />
         </View>
 
         {isRunning && totalDays > 0 ? (
@@ -109,7 +111,7 @@ export function SubscriptionSummaryCard({
           <>
             <Separator className="my-4" />
             <View className="flex-row items-center justify-between">
-              <Text className="text-sm text-text-secondary">{t('account.paid')}</Text>
+              <Text className="text-sm text-text-secondary">{t(subscription.awaiting_acceptance || subscription.cash_to_collect != null ? 'account.cashPlan.toPay' : 'account.paid')}</Text>
               <Text className="text-base font-bold text-text-primary">
                 {formatMoney(subscription.price_paid)}
               </Text>
@@ -117,6 +119,7 @@ export function SubscriptionSummaryCard({
           </>
         ) : null}
 
+        <CashPlanCard plan={subscription} className="mt-4" />
         {children ? <View className={cn('mt-4')}>{children}</View> : null}
       </View>
     </Card>

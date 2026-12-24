@@ -6,6 +6,7 @@
  */
 export { FoodImage } from './FoodImage';
 export { FoodCard } from './FoodCard';
+export { SearchField, FilterChips } from './ListFilters';
 export { PlanCard } from './PlanCard';
 export { PlanTrustStrip } from './PlanTrustStrip';
 export { PackageCard } from './PackageCard';
@@ -13,7 +14,8 @@ export { CategoryRail } from './CategoryRail';
 export { MenuDayTabs } from './MenuDayTabs';
 export { ScheduleDayCard } from './ScheduleDayCard';
 export { MealSwapSheet } from './MealSwapSheet';
-export { PlanMealsIncluded } from './PlanMealsIncluded';
+export { MealAddressSheet } from './MealAddressSheet';
+export { AllergenLine } from './AllergenLine';
 export { DayStrip } from './DayStrip';
 export { SlotPicker } from './SlotPicker';
 export { AddressPicker, formatAddress } from './AddressPicker';
@@ -33,6 +35,7 @@ export { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 export { OfflineBanner } from './OfflineBanner';
 export { CashOnDeliveryCheckbox } from './CashOnDeliveryCheckbox';
 export { PaymentMethodPicker } from './PaymentMethodPicker';
+export { CashPlanCard } from './CashPlanCard';
 export { ManualPaymentCard } from './ManualPaymentCard';
 export { NextCycleCard } from './NextCycleCard';
 export { RenewPromptCard } from './RenewPromptCard';

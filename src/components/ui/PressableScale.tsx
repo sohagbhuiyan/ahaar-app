@@ -1,9 +1,12 @@
+import { useEffect, useRef } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
 interface Props extends Omit<PressableProps, 'style'> {
@@ -14,6 +17,10 @@ interface Props extends Omit<PressableProps, 'style'> {
   contentClassName?: string;
   /** How far the surface sinks while held. */
   pressedScale?: number;
+  /** Pops once when this turns true: the answer to "did it take my choice?". */
+  selected?: boolean;
+  /** How far a pop grows. */
+  popScale?: number;
 }
 
 const SPRING = { damping: 18, stiffness: 320, mass: 0.6 };
@@ -35,6 +42,8 @@ export function PressableScale({
   style,
   contentClassName,
   pressedScale = 0.97,
+  selected = false,
+  popScale = 1.04,
   onPressIn,
   onPressOut,
   children,
@@ -42,6 +51,14 @@ export function PressableScale({
 }: Props) {
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
+
+  const wasSelected = useRef(selected);
+  useEffect(() => {
+    if (selected && !wasSelected.current && !reduceMotion) {
+      scale.set(withSequence(withTiming(popScale, { duration: 110 }), withSpring(1, SPRING)));
+    }
+    wasSelected.current = selected;
+  }, [selected, reduceMotion, popScale, scale]);
 
   // `get`/`set` rather than `.value`: the React Compiler treats a hook's return
   // as immutable and rejects assigning to its properties.

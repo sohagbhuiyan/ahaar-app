@@ -439,9 +439,6 @@ function MealSlot({
   const items = delivery.items ?? [];
   const dishes = items.filter((i) => !i.is_addon);
   const extras = items.filter((i) => i.is_addon);
-  // The server has already folded cutoff, lock and category rules into
-  // `can_swap`, so this is a read rather than a re-derivation.
-  const canSwapSomething = items.some((i) => i.can_swap);
 
   const slotName = delivery.slot?.name ?? t('account.meal');
   const window = delivery.slot ? slotWindow(delivery.slot) : '';
@@ -483,7 +480,7 @@ function MealSlot({
               </View>
               <View className="items-end gap-1.5">
                 <Badge label={badge.label} variant={badge.variant} />
-                {delivery.is_customized ? <Badge label={t('account.swapped')} variant="brand" /> : null}
+                {delivery.was_swapped || delivery.is_customized ? <Badge label={t('account.swapped')} variant="brand" /> : null}
               </View>
             </View>
 
@@ -504,6 +501,17 @@ function MealSlot({
                         : t('account.deliveries.skippedNote')}
               </Text>
             </View>
+
+            {delivery.box ? (
+              <View className="mt-3" testID={`meal-box-${delivery.id}`}>
+                <Text className="text-sm font-bold text-text-primary">🍱 {delivery.box.name}</Text>
+                {delivery.swapped_from ? (
+                  <Text className="mt-0.5 text-xs text-brand-700">
+                    {t('account.deliveries.swappedFrom', { name: delivery.swapped_from })}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
             <View className="mt-3 gap-2">
               {dishes.length === 0 ? (
@@ -532,7 +540,8 @@ function MealSlot({
                   size="sm"
                   fullWidth={false}
                   className="flex-1"
-                  disabled={!canSwapSomething}
+                  // The server's whole answer: cutoff, lock and partner days.
+                  disabled={!delivery.can_swap}
                   onPress={onSwap}
                 />
                 <Button
@@ -554,6 +563,10 @@ function MealSlot({
                   onPress={onOrderGuest}
                 />
               </View>
+            ) : null}
+
+            {delivery.before_cutoff && !delivery.can_swap && delivery.swap_blocked_message ? (
+              <Text className="mt-2 text-xs text-text-muted">{delivery.swap_blocked_message}</Text>
             ) : null}
 
             {/* Once the kitchen has it, the meal has a journey worth
@@ -609,11 +622,6 @@ function ItemRow({ item }: { item: DeliveryItem }) {
           {item.menu_item?.name ?? t('account.itemFallback', { id: item.id })}
         </Text>
 
-        {item.was_swapped && item.swapped_from ? (
-          <Text className="mt-0.5 text-[11px] text-brand-500">
-            {t('account.deliveries.swappedFrom', { name: item.swapped_from })}
-          </Text>
-        ) : null}
       </View>
 
       {item.package ? (
@@ -622,8 +630,6 @@ function ItemRow({ item }: { item: DeliveryItem }) {
         <Badge label={t('account.free')} variant="free" />
       ) : item.source === 'extra' || item.source === 'guest' ? (
         <Badge label={t('account.paid')} variant="paid" />
-      ) : item.swap_locked ? (
-        <Badge label={t('account.deliveries.settled')} variant="muted" />
       ) : null}
     </View>
   );

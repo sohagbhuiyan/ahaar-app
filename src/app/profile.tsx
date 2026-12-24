@@ -38,6 +38,8 @@ import { isApiError } from '@/lib/api/types/common';
 import {
   ALLERGENS,
   allergenLabelKey,
+  foodIcon,
+  groupFoodTags,
   DIETARY_TAGS,
   dietTagLabelKey,
   humanise,
@@ -463,18 +465,25 @@ export default function ProfileScreen() {
               <Text className="text-xs font-bold uppercase text-text-muted">
                 {t('profile.iAvoid')}
               </Text>
-              <View className="mt-2 flex-row flex-wrap gap-2">
-                {ALLERGENS.map((allergen) => (
-                  <Chip
-                    key={allergen}
-                    label={t(allergenLabelKey(allergen), { defaultValue: humanise(allergen) })}
-                    active={avoided.includes(allergen)}
-                    disabled={updateDietary.isPending}
-                    tone="warning"
-                    onPress={() => toggleAllergen(allergen)}
-                  />
-                ))}
-              </View>
+              {groupFoodTags(ALLERGENS).map((group) => (
+                <View key={group.key} className="mt-3">
+                  <Text className="text-xs text-text-secondary">
+                    {t(`profile.diet.groups.${group.key}`)}
+                  </Text>
+                  <View className="mt-2 flex-row flex-wrap gap-2">
+                    {group.tags.map((allergen) => (
+                      <Chip
+                        key={allergen}
+                        label={`${foodIcon(allergen)} ${t(allergenLabelKey(allergen), { defaultValue: humanise(allergen) })}`.trim()}
+                        active={avoided.includes(allergen)}
+                        disabled={updateDietary.isPending}
+                        tone="warning"
+                        onPress={() => toggleAllergen(allergen)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
             </View>
           </Card>
 

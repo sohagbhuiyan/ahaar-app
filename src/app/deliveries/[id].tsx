@@ -148,7 +148,7 @@ export default function DeliveryDetailScreen() {
           <Card className="mt-4">
             <View className="gap-2 p-5">
               <Text className="mb-1 text-sm font-bold text-text-primary">
-                {t('tracking.delivery.items')}
+                {data.box ? `🍱 ${data.box.name}` : t('tracking.delivery.items')}
               </Text>
               {[...dishes, ...extras].map((item) => (
                 <View

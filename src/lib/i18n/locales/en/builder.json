@@ -1,0 +1,172 @@
+{
+  "title": "Your schedule",
+  "ownPlan": "Your own plan",
+  "previousQuestion": "Previous question",
+  "progress": "Question {{current}} of {{total}}",
+  "seeOtherPlans": "See other plans",
+  "draft": {
+    "title": "Continue where you left off"
+  },
+  "allergens": {
+    "contains": "Contains: {{list}}",
+    "none": "None of the listed foods",
+    "unknown": "Ingredients not confirmed yet"
+  },
+  "allergies": {
+    "title": "Do you have any food allergies or foods you avoid?",
+    "titleNamed": "Hi {{name}}, any food allergies or foods you avoid?",
+    "body": "For an allergy, your religion or your own choice. We then only show meal boxes without them.",
+    "short": "Foods to avoid",
+    "no": "No, I eat everything",
+    "yes": "Yes, I do",
+    "which": "Which foods should we leave out? Choose all that apply.",
+    "fromProfile": "Foods saved in your profile are always left out. You can change them in your profile."
+  },
+  "meals": {
+    "title": "Which meals should we bring you?",
+    "body": "Choose one or more. You can send each one to a different address later.",
+    "short": "Meals",
+    "continue_one": "Continue with {{count}} meal",
+    "continue_other": "Continue with {{count}} meals"
+  },
+  "days": {
+    "title": "For how many days?",
+    "body": "You pick the exact dates in a moment, and they do not have to be in a row.",
+    "short": "Days",
+    "custom": "Another number",
+    "customLabel": "Number of days",
+    "range": "Choose between {{min}} and {{max}} days.",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "noneOpen": "No delivery days are open right now. Please check back soon.",
+    "full_one": "You have picked your {{count}} day. Tap it to choose another one.",
+    "full_other": "You have picked all {{count}} days. Tap a chosen day to remove it first.",
+    "pickTitle_one": "Pick your delivery day",
+    "pickTitle_other": "Pick your {{count}} delivery days",
+    "pickBody": "Tap the days you want your meals, or start with a quick choice.",
+    "quick": "Quick choice",
+    "presets": {
+      "everyDay": "Every day",
+      "workDays": "Sunday to Thursday",
+      "noFriday": "Every day except Friday"
+    },
+    "clear": "Clear",
+    "chosen": "{{chosen}} of {{total}} days chosen",
+    "remaining_one": "Pick {{count}} more day",
+    "remaining_other": "Pick {{count}} more days",
+    "window": "Days can be picked up to a month ahead, until {{date}}.",
+    "windowLong": "This subscription is longer than a month, so you can pick days until {{date}}."
+  },
+  "type": {
+    "title": "What kind of meals do you like?",
+    "body": "The price is per day, for all the meals you chose.",
+    "short": "Type",
+    "comingSoon": "Coming soon",
+    "perDay": "per day"
+  },
+  "results": {
+    "title": "Here is what fits you",
+    "titleNamed": "{{name}}, here is what fits you",
+    "body": "Based on your answers. Change any of them whenever you like.",
+    "without": "Without {{list}}",
+    "exact": "Ready-made plans that match",
+    "close": "Other plans you can eat",
+    "closeBody": "Without the foods you avoid, but with different meals, days or type.",
+    "customBadge": "Build your own",
+    "customTitle": "{{type}}, your way",
+    "customBody": "You choose the dates and a meal box for every meal. After 7 days your choices repeat.",
+    "customCta": "Choose my days and boxes",
+    "customUnavailable": "This type is not on sale yet for these answers.",
+    "noBoxes": "We do not have a meal box without the foods you avoid for: {{meals}}.",
+    "changeMeals": "Change my meals",
+    "changeType": "Choose another type",
+    "perDay": "{{amount}} per day"
+  },
+  "steps": {
+    "days": "Days",
+    "boxes": "Meal boxes",
+    "review": "Review"
+  },
+  "boxes": {
+    "chosen": "Chosen",
+    "day": "Day {{day}}",
+    "sameAs": "Same as another day",
+    "swapDays": "Swap days",
+    "repeats": "Days {{from}} to {{to}} repeat these boxes in the same order.",
+    "nextDay": "Next: day {{day}}",
+    "review": "Review my schedule",
+    "skipToReview": "Use these boxes and review",
+    "replaced_one": "{{count}} meal box you chose is no longer available or contains something you avoid. We picked another one, please check it.",
+    "replaced_other": "{{count}} meal boxes you chose are no longer available or contain something you avoid. We picked others, please check them.",
+    "noneTitle": "No suitable meal box",
+    "noneSafe": "We do not have a meal box without the foods you avoid for: {{meals}}.",
+    "noneYet": "There is no meal box yet for: {{meals}}.",
+    "yours": "Your choice"
+  },
+  "swap": {
+    "title": "Swap {{meal}} of day {{day}}",
+    "body": "Pick a day. The two meal boxes trade places.",
+    "sameBox": "The same box as this day"
+  },
+  "review": {
+    "title": "Your schedule",
+    "body": "Check your days and meal boxes before you pay.",
+    "seeMenu": "See this plan's menu",
+    "checkout": "Continue to checkout",
+    "sameAsDay": "Same as day {{day}}",
+    "showAll_one": "Show {{count}} more day",
+    "showAll_other": "Show {{count}} more days"
+  },
+  "fix": {
+    "allergies": "Check the foods I avoid",
+    "days": "Change my days",
+    "boxes": "Change my meal boxes",
+    "review": "Review my schedule"
+  },
+  "checkout": {
+    "incomplete": "Some of your choices need another look, for example a day that has closed for orders.",
+    "finish": "Finish my schedule",
+    "days": "Delivery days",
+    "perMeal": "A different address per meal?",
+    "perMealHint": "For example lunch at work and dinner at home.",
+    "sameAddress": "Same address as above",
+    "changeAddress": "Change",
+    "mealAddressTitle": "Where should {{meal}} go?",
+    "useSameAddress": "Same address as the other meals",
+    "schedule": "Your schedule",
+    "planPrice": "Plan price",
+    "cardFeeNote": "Added once, only when you pay by card.",
+    "addAddress": "Add a delivery address"
+  },
+  "inside": {
+    "open": "See what's inside",
+    "openLabel": "See what's inside {{box}}",
+    "choose": "Choose this box",
+    "chosen": "Chosen",
+    "count_one": "{{count}} dish in this box",
+    "count_other": "{{count}} dishes in this box",
+    "noneSuit": "No box here suits the foods you avoid.",
+    "hidden_one": "{{count}} box is hidden because of the foods you avoid.",
+    "hidden_other": "{{count}} boxes are hidden because of the foods you avoid."
+  },
+  "ready": {
+    "title": "Ready-made plans",
+    "body": "Rather have us choose for you? Pick one of our plans and start right away.",
+    "conflictTitle": "May contain foods you avoid",
+    "conflictBody": "Not every meal in these plans has a box without the foods you avoid. Look inside before you choose.",
+    "soonTitle": "Coming soon",
+    "soonBody": "These plans cannot be ordered yet.",
+    "search": "Search plans"
+  },
+  "own": {
+    "title": "Make your own subscription plan",
+    "body": "Choose your own menu, your way: you pick the meals, the days and every Meal Box.",
+    "points": {
+      "meals": "Your meals",
+      "days": "Your days",
+      "boxes": "Your Meal Boxes"
+    },
+    "cardTitle": "Want a menu of your own choice?",
+    "cta": "Make my own plan"
+  }
+}

@@ -39,6 +39,7 @@ import {
   EmptyState,
   Skeleton,
   SkeletonCard,
+  StaggerItem,
 } from '@/components/ui';
 import type {
   CatalogSectionContent,
@@ -56,7 +57,7 @@ import {
   useCurrentSubscription,
   useFeaturedPlanId,
   useFirstLocationPrompt,
-  useFoods,
+  useMenu,
   useHomeLayout,
   useIsSignedIn,
   useMediaVideos,
@@ -66,6 +67,8 @@ import {
   useTodaysDelivery,
 } from '@/lib/query/hooks';
 import { useAuthPromptStore, useCurrentUser, useFilterStore } from '@/lib/store';
+import { MakeOwnCard } from '@/components/subscribe/MakeYourOwn';
+import { useAddMealBox } from '@/lib/hooks/useAddMealBox';
 import { cmsHeading, cmsText } from '@/lib/cms';
 import { homeBlocks } from '@/lib/homeOrder';
 import { todayISO } from '@/lib/utils';
@@ -106,6 +109,7 @@ export default function HomeScreen() {
 
   const signedIn = useIsSignedIn();
   const promptLogin = useAuthPromptStore((s) => s.prompt);
+  const addMealBox = useAddMealBox();
 
   const sessionUser = useCurrentUser();
   const { data: profile } = useProfile();
@@ -132,9 +136,8 @@ export default function HomeScreen() {
   const { data: plans, isLoading: plansLoading, refetch: refetchPlans } = usePlans();
   const { data: packages, refetch: refetchPackages } = usePackages();
   const categories = useCategoryTiles();
-  const setCategory = useFilterStore((s) => s.setCategory);
   const { data: featuredId } = useFeaturedPlanId();
-  const { data: foods, refetch: refetchFoods } = useFoods();
+  const { data: foods, refetch: refetchFoods } = useMenu();
   const { refetch: refetchVideos } = useMediaVideos();
 
   const { data: cmsLayout, refetch: refetchHome } = useHomeLayout();
@@ -165,12 +168,12 @@ export default function HomeScreen() {
    * The filter store is the same one the Foods screen's chip row drives, so the
    * chip for this category is highlighted on arrival and clearing it there
    * behaves exactly as it would if the customer had tapped it themselves.
-   * `setCategory` toggles, so an already-selected category is cleared first —
-   * otherwise tapping the tile for the category you are already in would
-   * silently clear the filter instead of honouring the tap.
+   * An older search or filter is dropped first, or the category could look empty.
    */
   const openCategory = (slug: string) => {
-    if (useFilterStore.getState().categorySlug !== slug) setCategory(slug);
+    const filters = useFilterStore.getState();
+    filters.reset();
+    filters.setCategory(slug);
     router.push('/(tabs)/foods');
   };
 
@@ -193,18 +196,20 @@ export default function HomeScreen() {
           contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}
           style={{ flexGrow: 0 }}
         >
-          {packages.map((pkg) => (
-            <PackageCard
-              key={pkg.id}
-              pkg={pkg}
-              className="w-64"
-              onPress={() =>
-                router.push({
-                  pathname: '/package/[id]',
-                  params: { id: String(pkg.id) },
-                })
-              }
-            />
+          {packages.map((pkg, index) => (
+            <StaggerItem key={pkg.id} index={index}>
+              <PackageCard
+                pkg={pkg}
+                className="w-64"
+                onAdd={addMealBox}
+                onPress={() =>
+                  router.push({
+                    pathname: '/package/[id]',
+                    params: { id: String(pkg.id) },
+                  })
+                }
+              />
+            </StaggerItem>
           ))}
         </ScrollView>
       </View>
@@ -273,7 +278,7 @@ export default function HomeScreen() {
       // Popular dishes — the fastest route to an order.
       case 'featured_menu': {
         const content = section.content as CatalogSectionContent | null;
-        const items = (foods?.items ?? []).slice(0, content?.limit ?? 6);
+        const items = (foods ?? []).slice(0, content?.limit ?? 6);
         if (items.length === 0) return null;
         const copy = cmsHeading(content, { title: t('home.popularDishes.title') });
         return (
@@ -361,6 +366,11 @@ export default function HomeScreen() {
                 ))
               )}
             </View>
+
+            <MakeOwnCard
+              onPress={() => router.push('/(tabs)/plans')}
+              className="mx-5 mt-4"
+            />
 
             {promoted.length > 0 ? <PlanTrustStrip className="mt-5 px-5" /> : null}
           </View>

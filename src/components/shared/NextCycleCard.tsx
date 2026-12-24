@@ -9,6 +9,7 @@ import { orderRef } from '@/lib/orderNumber';
 import { useWithdrawRenewal } from '@/lib/query/hooks';
 import { cn, formatLongDate, formatMoney } from '@/lib/utils';
 
+import { CashPlanCard } from './CashPlanCard';
 import { ManualPaymentCard } from './ManualPaymentCard';
 
 interface Props {
@@ -46,13 +47,13 @@ export function NextCycleCard({ cycle, className }: Props) {
             </Text>
           </View>
           <Badge
-            label={unpaid ? t('account.summary.awaitingPayment') : t('account.summary.upNext')}
+            label={cycle.awaiting_acceptance ? t('account.cashPlan.status') : unpaid ? t('account.summary.awaitingPayment') : t('account.summary.upNext')}
             variant={unpaid ? 'warning' : 'brand'}
           />
         </View>
 
         <Text className="text-sm text-text-primary">
-          {unpaid
+          {unpaid && !cycle.awaiting_acceptance
             ? t('account.renewal.nextUnpaid', { start: formatLongDate(cycle.start_date) })
             : t('account.renewal.nextQueued', {
                 start: formatLongDate(cycle.start_date),
@@ -66,6 +67,7 @@ export function NextCycleCard({ cycle, className }: Props) {
         ) : null}
 
         <ManualPaymentCard payment={cycle.payment} />
+        <CashPlanCard plan={cycle} />
 
         {unpaid ? (
           <Button

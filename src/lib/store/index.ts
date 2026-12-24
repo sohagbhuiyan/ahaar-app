@@ -1,7 +1,6 @@
 /**
  * Client/session state. Server data does NOT belong here — that is TanStack
- * Query's job (`../query`). The one deliberate exception is the cart's plan
- * price snapshot, explained in `useCartStore.ts`.
+ * Query's job (`../query`).
  */
 export {
   useAuthStore,
@@ -11,16 +10,7 @@ export {
   type SessionUser,
 } from './useAuthStore';
 
-export {
-  useCartStore,
-  useAddonsTotal,
-  useCartTotal,
-  useCartIsComplete,
-  useCartIsStale,
-  isCartStale,
-  type PlanSnapshot,
-  type DraftAddon,
-} from './useCartStore';
+export { useCartStore } from './useCartStore';
 
 export { useAuthPromptStore } from './useAuthPromptStore';
 

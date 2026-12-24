@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as subscriptionsApi from '../../api/endpoints/subscriptions';
 import type { SubscriptionPurchase } from '../../api/endpoints/subscriptions';
 import type {
+  ChangeAddressPayload,
   CreateSubscriptionPayload,
   PauseSubscriptionPayload,
   RenewSubscriptionPayload,
@@ -199,6 +200,20 @@ export function useRenewSubscription(subscriptionId: string | number) {
       queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
       // A card renewal of an ended plan starts at once: new days to show.
       queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
+    },
+  });
+}
+
+/** Send one meal, or all of them, to another saved address. */
+export function useChangeMealAddress(subscriptionId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: ChangeAddressPayload) =>
+      subscriptionsApi.changeSubscriptionAddress(subscriptionId, payload),
+    onSuccess: () => {
+      invalidateSubscriptionTree(queryClient, subscriptionId);
+      queryClient.invalidateQueries({ queryKey: queryKeys.schedule.all() });
     },
   });
 }

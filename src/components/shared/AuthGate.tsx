@@ -4,7 +4,7 @@ import { useRouter, useSegments, type Href } from 'expo-router';
 
 import { setProfileIncompleteHandler } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
-import { useAuthHydrated, useIsAuthenticated } from '@/lib/store';
+import { useAuthHydrated, useCartStore, useIsAuthenticated } from '@/lib/store';
 
 import { ProfileCompletionPrompt } from './ProfileCompletionPrompt';
 
@@ -12,7 +12,7 @@ import { ProfileCompletionPrompt } from './ProfileCompletionPrompt';
  * Keeps the route tree and the session in agreement.
  *
  * 1. A signed-in customer has no business sitting on the auth screens, so send
- *    them to Home. This is also what moves someone off login and verify-email
+ *    them to Home, or back to the checkout they came from. This is also what moves someone off login and verify-email
  *    once they succeed — those screens don't navigate themselves. Register
  *    no longer signs in (the email has to be verified first), so it moves on
  *    to verify-email itself, and nothing here gets in its way: the rule only
@@ -47,8 +47,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
     // Pop back to the tabs — landing on Home — rather than replacing: a
     // replace would stack a second copy of the tabs on top of the first.
-    if (isAuthenticated && segments[0] === '(auth)') {
-      router.dismissTo('/(tabs)');
+    //
+    // Someone who left a subscription checkout to sign in goes back to exactly
+    // that instead. The note is used up either way, so a later sign-in never
+    // lands on an old checkout.
+    if (isAuthenticated) {
+      const resume = useCartStore.getState().takeResume();
+      if (segments[0] === '(auth)') router.dismissTo(resume ? '/checkout' : '/(tabs)');
     }
   }, [hydrated, isAuthenticated, segments, router]);
 

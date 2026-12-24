@@ -1,26 +1,20 @@
 /**
- * Meal swapping — exchanging one scheduled dish for another the customer
- * already owns.
+ * Meal swapping — two meal boxes of one subscription trade days.
  *
- * Deliberately **not** optimistic, unlike the substitution flow it replaces.
- * A swap moves two plates at once, and the second one is usually off-screen —
- * on another day, or another meal. Painting a guess for a plate the customer
- * cannot see, then rolling it back on a 422, is worse than a brief spinner on
- * the one they are looking at. The server hands back both updated deliveries,
- * so the truth arrives in the same round-trip anyway.
+ * Deliberately **not** optimistic: a swap changes two days at once and the
+ * second one is off-screen. The server hands back both updated deliveries, so
+ * the truth arrives in the same round-trip.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as swapApi from '../../api/endpoints/swap';
 import { isApiError } from '../../api/types/common';
 import type { ApplySwapPayload, SwapBlockedReason } from '../../api/types/swap';
+import i18n from '../../i18n';
 import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
 
-/**
- * The whole plan, day by day and meal by meal. Pass a week to fetch just that
- * one — a week is also the horizon a swap may reach.
- */
+/** The whole plan, day by day and meal by meal. Pass a week to fetch just that one. */
 export function useSubscriptionSchedule(
   subscriptionId: string | number | undefined,
   week?: number,
@@ -36,7 +30,7 @@ export function useSubscriptionSchedule(
 }
 
 /**
- * What may be swapped on this meal, and where each dish could go.
+ * Whether this meal may be swapped, and with which days.
  *
  * `refetchOnMount: 'always'` because the answer goes stale with the clock:
  * `before_cutoff` on either end can lapse between screens, and offering a
@@ -54,17 +48,6 @@ export function useSwapOptions(deliveryId: string | number | undefined) {
   });
 }
 
-/** One dish's targets, when the UI drills into a single line. */
-export function useSwapTargets(itemId: number | undefined) {
-  const signedIn = useIsSignedIn();
-
-  return useQuery({
-    queryKey: queryKeys.swap.targets(itemId ?? ''),
-    queryFn: () => swapApi.getSwapTargets(itemId!),
-    enabled: signedIn && itemId !== undefined,
-    staleTime: 15 * 1000,
-  });
-}
 
 /** The customer's own exchange history for a subscription. */
 export function useSwapHistory(subscriptionId: string | number | undefined) {
@@ -79,7 +62,7 @@ export function useSwapHistory(subscriptionId: string | number | undefined) {
 }
 
 /**
- * Exchange two plates.
+ * Exchange two meals.
  *
  * Both settle afterwards — neither can be swapped again — so everything that
  * could be showing either of them is refreshed. The response carries both
@@ -87,9 +70,7 @@ export function useSwapHistory(subscriptionId: string | number | undefined) {
  * broader invalidation lands; the screen the customer is on updates without
  * waiting for a refetch.
  *
- * Quota is deliberately *not* invalidated: both ends of an exchange sit in the
- * same week, so the week still contains the same dishes the same number of
- * times and the meters cannot have moved.
+ * Quota is refreshed too: the two days may sit in different plan weeks.
  */
 export function useApplyMealSwap(subscriptionId: number | undefined) {
   const queryClient = useQueryClient();
@@ -108,6 +89,7 @@ export function useApplyMealSwap(subscriptionId: number | undefined) {
       queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
       queryClient.invalidateQueries({ queryKey: queryKeys.swap.all() });
       queryClient.invalidateQueries({ queryKey: queryKeys.schedule.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.quota.all() });
     },
   });
 }
@@ -128,5 +110,5 @@ export function swapError(error: unknown): {
     return { message: error.message, reason };
   }
 
-  return { message: 'We could not swap those meals. Please try again.', reason: null };
+  return { message: i18n.t('account.swap.failed'), reason: null };
 }

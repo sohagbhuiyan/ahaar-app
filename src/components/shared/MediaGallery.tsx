@@ -19,9 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import type { CatalogVideo, MediaImage } from '@/lib/api/types/catalog';
-import { FOOD_BLURHASH } from '@/lib/constants/images';
 import { cn } from '@/lib/utils';
 
+import { FoodImage } from './FoodImage';
 import { PlayBadge, TapToPlayVideo } from './VideoPlayer';
 
 /**
@@ -93,6 +93,8 @@ export function MediaGallery({
   // corrects on layout for screens that inset the gallery.
   const [width, setWidth] = useState(windowWidth);
   const [active, setActive] = useState(0);
+  // The frame takes the shape of the slide on show, so nothing is cut or padded.
+  const [ratios, setRatios] = useState<Record<string, number>>({});
   const [playing, setPlaying] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<Tile>>(null);
@@ -101,6 +103,8 @@ export function MediaGallery({
 
   const multiple = tiles.length > 1;
   const cover = images?.[0]?.url ?? null;
+  const shown = tiles[Math.min(active, tiles.length - 1)];
+  const ratio = ratios[shown.key] ?? 1;
 
   const select = (index: number) => {
     setActive(index);
@@ -125,7 +129,11 @@ export function MediaGallery({
   };
 
   const renderSlide = (tile: Tile) => {
-    const slideStyle = { width: multiple ? width : ('100%' as const), height: '100%' as const };
+    // In the pager the height is given in points: a percentage has nothing to
+    // measure against there when the frame's height is a ratio.
+    const slideStyle = multiple
+      ? { width, height: width / ratio }
+      : { width: '100%' as const, height: '100%' as const };
 
     return tile.kind === 'image' ? (
       <Pressable
@@ -137,13 +145,13 @@ export function MediaGallery({
         onPress={() => setViewerIndex(tile.imageIndex)}
         style={slideStyle}
       >
-        <Image
-          source={{ uri: tile.image.url }}
-          placeholder={{ blurhash: FOOD_BLURHASH }}
-          contentFit="cover"
-          transition={200}
-          cachePolicy="memory-disk"
-          style={{ width: '100%', height: '100%' }}
+        <FoodImage
+          uri={tile.image.url}
+          glyphSize="lg"
+          className="h-full w-full"
+          onRatio={(next) =>
+            setRatios((r) => (r[tile.key] === next ? r : { ...r, [tile.key]: next }))
+          }
         />
       </Pressable>
     ) : (
@@ -165,7 +173,8 @@ export function MediaGallery({
     <View>
       <View
         onLayout={onLayout}
-        className={cn('w-full overflow-hidden bg-surface-muted', className)}
+        className={cn('w-full overflow-hidden', className)}
+        style={{ aspectRatio: ratio }}
       >
         {multiple ? (
           <FlatList
@@ -177,7 +186,7 @@ export function MediaGallery({
             keyExtractor={(tile) => tile.key}
             getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
             onMomentumScrollEnd={onMomentumScrollEnd}
-            extraData={`${width}-${playing}`}
+            extraData={`${width}-${ratio}-${playing}`}
             renderItem={({ item }) => renderSlide(item)}
           />
         ) : (
@@ -261,18 +270,16 @@ function Thumbnail({
       accessibilityState={{ selected }}
       onPress={onPress}
       className={cn(
-        'h-14 w-14 overflow-hidden rounded-xl border-2 bg-surface-muted active:opacity-80',
+        // As wide as the picture's own shape, so nothing is cut or padded.
+        'h-14 overflow-hidden rounded-xl border-2 bg-surface-muted active:opacity-80',
         selected ? 'border-brand-500' : 'border-transparent',
       )}
     >
       {source ? (
-        <Image
-          source={{ uri: source }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          style={{ width: '100%', height: '100%' }}
-        />
-      ) : null}
+        <FoodImage uri={source} glyphSize="sm" follow className="aspect-square h-full" />
+      ) : (
+        <View className="aspect-square h-full" />
+      )}
 
       {tile.kind === 'video' ? (
         <View className="absolute inset-0 items-center justify-center">

@@ -8,6 +8,8 @@
  * Shape mirrors the web app's `ahaar/src/lib/queryKeys.ts`, minus everything
  * under `admin` — this app is user-facing only.
  */
+import type { BoxesQuery, MatchesQuery } from '../api/endpoints/builder';
+import type { QuotePayload } from '../api/types/builder';
 import type { MenuItemFilters } from '../api/types/catalog';
 import type { DeliveryFilters } from '../api/types/subscription';
 import type { PageParams } from '../api/types/common';
@@ -42,6 +44,8 @@ export const queryKeys = {
     /** Every filter combination's list at once, for invalidation. */
     lists: () => ['foods', 'list'] as const,
     list: (filters?: MenuItemFilters) => ['foods', 'list', filters ?? {}] as const,
+    /** Every page of the menu, for search and categories. */
+    menu: () => ['foods', 'list', 'menu'] as const,
     detail: (id: string | number) => ['foods', 'detail', String(id)] as const,
     addons: () => ['foods', 'addons'] as const,
   },
@@ -81,18 +85,30 @@ export const queryKeys = {
   },
 
   /**
+   * The subscription builder: public, usable before signing in. Answers include
+   * allergies, so nothing below `options` is written to disk (see `useBuilder`).
+   */
+  builder: {
+    all: () => ['builder'] as const,
+    options: () => ['builder', 'options'] as const,
+    matches: (answers: MatchesQuery | null) =>
+      ['builder', 'matches', answers] as const,
+    boxes: (params: BoxesQuery | null) => ['builder', 'boxes', params] as const,
+    quote: (payload: QuotePayload | null) => ['builder', 'quote', payload] as const,
+  },
+
+  /**
    * Meal swapping.
    *
-   * A swap is a transposition between two plates that may sit on different days
-   * and different meals, so anything it can touch is invalidated together —
-   * refreshing only the delivery the customer was looking at would leave the
-   * other end of the exchange stale.
+   * A swap changes two meals on two days, so anything it can touch is
+   * invalidated together — refreshing only the delivery the customer was
+   * looking at would leave the other end of the exchange stale.
    */
   swap: {
     all: () => ['swap'] as const,
     options: (deliveryId: string | number) =>
       ['swap', 'options', String(deliveryId)] as const,
-    targets: (itemId: string | number) => ['swap', 'targets', String(itemId)] as const,
+
     history: (subscriptionId: string | number) =>
       ['swap', 'history', String(subscriptionId)] as const,
   },

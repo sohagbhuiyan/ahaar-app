@@ -54,12 +54,27 @@ function byDateThenTime(a: Delivery, b: Delivery): number {
 }
 
 export function subscriptionProgress(
-  subscription: Pick<Subscription, 'start_date' | 'end_date'>,
+  subscription: Pick<Subscription, 'start_date' | 'end_date'> &
+    Partial<Pick<Subscription, 'delivery_dates'>>,
   deliveries: Delivery[] | undefined,
   today: string,
 ): SubscriptionProgress {
-  const totalDays = Math.max(daySpan(subscription.start_date, subscription.end_date), 0);
-  const elapsed = daySpan(subscription.start_date, today);
+  // Picked dates can have gaps, so they are counted; otherwise it runs daily.
+  // Paused days are made up for after the last one, so later dates come from
+  // the deliveries once those are known.
+  const picked = subscription.delivery_dates
+    ? [
+        ...new Set(
+          deliveries && deliveries.length > 0
+            ? deliveries.filter((d) => !NOT_SERVED.has(d.status)).map((d) => d.delivery_date)
+            : subscription.delivery_dates,
+        ),
+      ]
+    : null;
+  const totalDays =
+    picked?.length ?? Math.max(daySpan(subscription.start_date, subscription.end_date), 0);
+  const elapsed =
+    picked?.filter((date) => date <= today).length ?? daySpan(subscription.start_date, today);
   const day = Math.min(Math.max(elapsed, 1), Math.max(totalDays, 1));
 
   const served = (deliveries ?? []).filter((d) => !NOT_SERVED.has(d.status));
@@ -125,10 +140,7 @@ export function pickSubscriptionHint(args: {
   if (changeable) return { kind: 'changeTomorrow', cutoffAt: changeable.cutoff_at };
 
   const swappable = deliveries.some(
-    (d) =>
-      d.delivery_date >= today &&
-      UPCOMING.has(d.status) &&
-      (d.items ?? []).some((item) => item.can_swap),
+    (d) => d.delivery_date >= today && UPCOMING.has(d.status) && d.can_swap,
   );
   if (swappable) return { kind: 'swapAvailable' };
 

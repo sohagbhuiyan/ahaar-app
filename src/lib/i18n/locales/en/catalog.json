@@ -16,9 +16,6 @@
     "mealsPerDay_other": "{{count}} meals a day"
   },
   "duration": {
-    "weekly": "Weekly",
-    "biWeekly": "Bi-Weekly",
-    "monthly": "Monthly",
     "days_one": "{{count}} Day",
     "days_other": "{{count}} Days"
   },
@@ -34,7 +31,7 @@
   "foods": {
     "title": "Foods",
     "subtitle": "Everything on the Ahaar menu — order any of it for a day that suits you",
-    "searchPlaceholder": "Search dishes",
+    "searchPlaceholder": "Search dishes or categories",
     "addons": "Add-ons",
     "browseMealBoxes_one": "Browse {{count}} meal box",
     "browseMealBoxes_other": "Browse {{count}} meal boxes",
@@ -45,8 +42,7 @@
     "nothingMatches": "Nothing matches “{{term}}”.",
     "tryCategory": "Try a different category.",
     "emptyDescription": "Check back soon for new dishes.",
-    "clearFilters": "Clear filters",
-    "loadMore": "Load more dishes"
+    "clearFilters": "Clear filters"
   },
   "food": {
     "notFoundTitle": "This dish is no longer on the menu",
@@ -54,7 +50,7 @@
     "browseMenu": "Browse the menu",
     "addon": "Add-on",
     "dietary": "Dietary",
-    "allergens": "Allergens",
+    "allergens": "Contains",
     "oneOffHint": "Order this on its own for any day whose meal time is still open — no subscription needed."
   },
   "package": {
@@ -67,14 +63,17 @@
     "browse": "Browse meal boxes",
     "addedToast": "{{name}} added to your order",
     "whatsInside": "What's inside",
-    "boxNote": "Everything above arrives together as one box. Boxes are bought on the day — they are not part of a subscription and cannot be swapped.",
+    "boxNote": "Everything above arrives together as one meal box. Meal boxes can also be part of a subscription, which you build under Meal Plans.",
     "boxes": "Boxes",
-    "addWithPrice": "Add to order · {{price}}"
+    "addWithPrice": "Add to order · {{price}}",
+    "comingSoon": "Coming soon",
+    "comingSoonNote": "We are getting this meal box ready. You cannot order it yet."
   },
   "packages": {
     "intro": "Hand-picked combinations from our kitchen — usually cheaper than ordering each dish separately. No subscription needed.",
     "emptyTitle": "No meal boxes right now",
-    "emptyDescription": "Our kitchen is putting new boxes together — check back soon."
+    "emptyDescription": "Our kitchen is putting new boxes together — check back soon.",
+    "searchPlaceholder": "Search meal boxes or dishes"
   },
   "plan": {
     "mostPopular": "Most popular",
@@ -90,38 +89,13 @@
       "totalMeals_one": "meal in total",
       "totalMeals_other": "meals in total"
     },
-    "included": {
-      "fresh": "Cooked fresh and delivered every day",
-      "swap": "Swap dishes up to each cutoff",
-      "skip": "Skip a day and your plan extends"
-    },
     "viewMenu": "View menu",
     "selected": "Selected",
     "choose": "Choose plan"
   },
-  "planMeals": {
-    "none": "This plan has no meal times set up yet. Please contact us before subscribing.",
-    "single": "{{deliveries}} — this meal, every day for {{days}}.",
-    "multiple": "{{perDay}} × {{days}} = {{deliveries}}. You can trade dishes between them once your plan starts."
-  },
   "plans": {
     "title": "Meal Plans",
     "subtitle": "Subscribe once, eat well every day",
-    "count_one": "{{count}} plan",
-    "count_other": "{{count}} plans",
-    "banner": {
-      "eyebrow": "Subscribe & save",
-      "title": "Every meal, sorted.",
-      "body": "Pick a plan and a start date — we cook fresh each morning and deliver on schedule for as long as it runs."
-    },
-    "valueProps": {
-      "chef": "Chef-cooked daily",
-      "swap": "Swap any dish",
-      "skip": "Skip a day, keep the meal"
-    },
-    "allPlans": "All plans",
-    "emptyTitle": "No plans available",
-    "emptyDescription": "Check back soon for new subscription plans.",
     "kitchenTitle": "Inside our kitchen",
     "kitchenSubtitle": "Watch the meals in your plan being made",
     "notReady": {
@@ -148,9 +122,9 @@
     "notFoundDescription": "It has been taken off the menu. Have a look at the plans on offer now.",
     "mealsADay_one": "meal a day",
     "mealsADay_other": "meals a day",
-    "coversAll_one": "One price covers <b>all {{count}} meal</b> a day, every day for {{days}} — and you can trade dishes between them once it starts.",
-    "coversAll_other": "One price covers <b>all {{count}} meals</b> a day, every day for {{days}} — and you can trade dishes between them once it starts.",
-    "coversEvery": "A subscription covers <b>every meal this plan serves</b>, every day for {{days}}.",
+    "coversAll_one": "One price covers <b>{{count}} meal a day</b> for {{days}}. You pick the dates.",
+    "coversAll_other": "One price covers <b>{{count}} meals a day</b> for {{days}}. You pick the dates.",
+    "coversEvery": "One price covers <b>every meal this plan serves</b> for {{days}}. You pick the dates.",
     "eachDay": "What arrives each day",
     "weeklyLimits": "Weekly limits",
     "weeklyLimitsHint": "How many portions of each dish you may have per week, and how many the plan's own menu already uses.",
@@ -160,7 +134,9 @@
     "mealFallback": "Meal #{{id}}",
     "nothingScheduled": "Nothing scheduled.",
     "availableToAdd": "Available to add",
-    "addonHint": "Not delivered unless you ask for it — and it only counts against your quota once you do."
+    "addonHint": "Not delivered unless you ask for it — and it only counts against your quota once you do.",
+    "boxesTitle": "Meal boxes to choose from",
+    "boxesHint": "You choose one for each meal of your first 7 days. After that they repeat."
   },
   "media": {
     "title": "Media",
@@ -209,5 +185,11 @@
     "showVideo": "Show video",
     "counter": "{{current}} / {{total}}",
     "close": "Close pictures"
+  },
+  "search": {
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "everywhere_one": "Show {{count}} result in all",
+    "everywhere_other": "Show {{count}} results in all"
   }
 }

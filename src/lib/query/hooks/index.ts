@@ -9,7 +9,7 @@
  */
 export { usePlans, usePlan, useFeaturedPlanId, useDeliverySlots, useDeliverySlotMap } from './usePlans';
 export {
-  useFoods,
+  useMenu,
   useFilteredFoods,
   useFoodCategories,
   useCategoryTiles,
@@ -31,12 +31,18 @@ export { useQuota, useQuotaForDate, remainingFor } from './useQuota';
 export {
   useSubscriptionSchedule,
   useSwapOptions,
-  useSwapTargets,
+
   useSwapHistory,
   useApplyMealSwap,
   swapError,
 } from './useSwap';
-export { usePackages, usePackage } from './usePackages';
+export { usePackages, usePackagesOnSale, usePackage } from './usePackages';
+export {
+  useBuilderOptions,
+  useBuilderMatches,
+  useBuilderBoxes,
+  useSubscriptionQuote,
+} from './useBuilder';
 export {
   useMediaVideos,
   useMediaVideo,
@@ -54,6 +60,7 @@ export {
   useWithdrawRenewal,
   usePauseSubscription,
   useResumeSubscription,
+  useChangeMealAddress,
 } from './useSubscription';
 export {
   useAddonsApiAvailable,

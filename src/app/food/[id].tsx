@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
-import { FoodImage, MediaGallery, ScreenHeader } from '@/components/shared';
+import { AllergenLine, FoodImage, MediaGallery, ScreenHeader } from '@/components/shared';
 import {
   Badge,
   Button,
@@ -101,13 +101,13 @@ export default function FoodDetailScreen() {
           images={item.gallery}
           video={item.video}
           label={item.name}
-          className="h-56 rounded-3xl"
+          className="rounded-3xl"
           fallback={
             <FoodImage
               uri={item.image_url}
               label={item.name}
               glyphSize="lg"
-              className="h-56 w-full rounded-3xl"
+              follow className="aspect-square w-full rounded-3xl"
             />
           }
         />
@@ -177,6 +177,12 @@ export default function FoodDetailScreen() {
               ) : null}
             </View>
           </Card>
+        ) : null}
+
+        {!item.allergens_declared ? (
+          <AllergenLine allergens={[]} declared={false} className="mt-3 text-xs" />
+        ) : item.allergens.length === 0 ? (
+          <AllergenLine allergens={[]} declared className="mt-3 text-xs" />
         ) : null}
 
         <Text className="mt-5 text-xs text-text-muted">

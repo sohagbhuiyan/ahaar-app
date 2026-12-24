@@ -1,25 +1,13 @@
 /**
- * Meal swapping — exchanging one scheduled dish for another the customer
- * already owns.
+ * Meal swapping — two whole meals of one subscription trade places.
  *
- * A swap is a **transposition**: today's lunch beef and tonight's dinner fish
- * trade places, so lunch serves fish and dinner serves beef. Nothing enters the
- * subscription from outside it, which is why the endpoint takes two *positions*
- * (`daily_delivery_items` ids) rather than a menu item — the same dish can sit
- * on several plates that week, and it matters which one moves.
- *
- * That shape is also why the call is scoped to the **subscription**, not to a
- * delivery: the two plates may sit on different days and different meals.
+ * Monday's lunch box goes to Thursday and Thursday's comes to Monday. Both ends
+ * are deliveries (one meal on one day), so the call takes two delivery ids.
  *
  * Every rule is server-side and must not be re-derived on the client:
- *   - `before_cutoff` decides whether a meal may change at all
- *   - only the returned `positions` are swappable
+ *   - `can_swap` decides whether this meal may move at all
  *   - only a target with `eligible: true` is a legal partner
- *   - each position gets exactly one exchange, then it is settled for good
- *
- * There is deliberately no revert. A swap moves two plates at once, so undoing
- * one of them would leave the other holding a duplicate — the backend dropped
- * the endpoint rather than let that state exist.
+ *   - each meal gets exactly one exchange, then it is settled for good
  */
 import { apiClient, unwrap } from '../client';
 import {
@@ -27,7 +15,6 @@ import {
   normalizeMealSwapEntry,
   normalizeSubscriptionSchedule,
   normalizeSwapOptions,
-  normalizeSwapPosition,
 } from '../normalize';
 import type { ApiEnvelope } from '../types/common';
 import type { Delivery } from '../types/subscription';
@@ -36,7 +23,6 @@ import type {
   DeliverySwapOptions,
   MealSwapEntry,
   SubscriptionSchedule,
-  SwapPosition,
 } from '../types/swap';
 
 type Raw = Record<string, unknown>;
@@ -44,9 +30,8 @@ type Raw = Record<string, unknown>;
 /**
  * GET /subscriptions/{id}/schedule
  *
- * The whole plan as bought: every day, every meal, every dish, and whether each
- * dish can still be moved. `week` narrows it to one quota week — which is also
- * the horizon a swap may reach.
+ * The whole plan as bought: every day, every meal with its box and dishes, and
+ * whether the meal can still be moved. `week` narrows it to one plan week.
  *
  * This reads the customer's *deliveries*, not the plan's weekly template. After
  * a swap the two differ, and the deliveries are what the kitchen will cook.
@@ -62,7 +47,7 @@ export async function getSubscriptionSchedule(
   return normalizeSubscriptionSchedule(unwrap(data));
 }
 
-/** GET /deliveries/{id}/swap-options — every position on one meal, with targets. */
+/** GET /deliveries/{id}/swap-options — the days this meal could trade with. */
 export async function getSwapOptions(
   deliveryId: number | string,
 ): Promise<DeliverySwapOptions> {
@@ -72,15 +57,6 @@ export async function getSwapOptions(
   return normalizeSwapOptions(unwrap(data));
 }
 
-/** GET /delivery-items/{id}/swap-targets — one dish, when the UI drills in. */
-export async function getSwapTargets(
-  itemId: number | string,
-): Promise<SwapPosition> {
-  const { data } = await apiClient.get<ApiEnvelope<Raw>>(
-    `/delivery-items/${itemId}/swap-targets`,
-  );
-  return normalizeSwapPosition(unwrap(data));
-}
 
 /**
  * POST /subscriptions/{id}/swaps

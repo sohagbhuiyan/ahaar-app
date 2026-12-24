@@ -5,6 +5,7 @@
  * `DailyDeliveryItemResource` and `SubscriptionQuotaResource`.
  */
 import type { DeliveryAddress, DeliverySlot, Plan } from './catalog';
+import type { BoxSelection, PlanChoiceInput } from './builder';
 import type { Payment } from './order';
 import type { SwapBlockedReason } from './swap';
 
@@ -19,6 +20,32 @@ export type SubscriptionStatus =
   | 'paused'
   | 'completed'
   | 'cancelled';
+
+/** A meal of a subscription, with where it is delivered. */
+export interface SubscriptionSlot extends DeliverySlot {
+  address_id: number | null;
+  delivery_address: DeliveryAddress | null;
+}
+
+/** The meal box on a scheduled meal, with what is really on the plate. */
+export interface ServedBox {
+  id: number;
+  name: string;
+  image_url: string | null;
+  items: { menu_item_id: number | null; name: string; image_url: string | null; quantity: number }[];
+}
+
+/** Whether a scheduled meal may trade places with another day. Server-decided. */
+export interface MealSwapState {
+  /** Null on an older plan, whose meals are single dishes. */
+  box: ServedBox | null;
+  can_swap: boolean;
+  swap_blocked_reason: SwapBlockedReason | null;
+  swap_blocked_message: string | null;
+  was_swapped: boolean;
+  /** The box the plan first put here. */
+  swapped_from: string | null;
+}
 
 /** `App\Http\Resources\Customer\SubscriptionResource` */
 export interface Subscription {
@@ -36,10 +63,12 @@ export interface Subscription {
    * The plan's flat price buys the whole board its weekly menu defines, so this
    * is a list, not a choice — and it is frozen at purchase, so a plan gaining a
    * breakfast next month does not widen what an existing subscriber paid for.
-   * It is also what makes swapping possible: moving tonight's fish onto today's
-   * lunch needs both plates to belong to the same subscription.
    */
-  slots: DeliverySlot[];
+  slots: SubscriptionSlot[];
+  subscription_type: string | null;
+  /** The days picked at purchase (YYYY-MM-DD); null when it runs every day. */
+  delivery_dates: string[] | null;
+  avoid_allergens: string[];
   status: SubscriptionStatus;
   /** YYYY-MM-DD */
   start_date: string;
@@ -47,11 +76,18 @@ export interface Subscription {
   end_date: string;
   /** YYYY-MM-DD — the end date before any pauses. */
   original_end_date: string;
+  /** The plan's own price, without the card fee. */
   price_paid: number;
+  /** Charged on top of `price_paid` when paid by card; 0 otherwise. */
+  payment_fee: number;
   activated_at: string | null;
   cancelled_at: string | null;
   cancellation_reason: string | null;
   payment?: Payment;
+  /** Bought with cash on delivery and not accepted by AHAAR yet. */
+  awaiting_acceptance: boolean;
+  /** Cash to have ready for the driver; null when nothing is due. */
+  cash_to_collect: number | null;
   /** The cycle this one renews (cycles are linked). */
   renewed_from_id: number | null;
   /** The queued or unpaid cycle after this one, if any. */
@@ -86,6 +122,8 @@ export interface NextCycle {
   end_date: string;
   price_paid: number;
   payment?: Payment;
+  awaiting_acceptance: boolean;
+  cash_to_collect: number | null;
 }
 
 /** One plan on sale, as the renew screen offers it. */
@@ -95,6 +133,8 @@ export interface RenewalPlanOption {
   duration_days: number;
   price: number;
   is_current: boolean;
+  /** The customer's own subscription, not one of the admin's plans. */
+  is_custom?: boolean;
 }
 
 /** GET /subscriptions/{id}/renewal — everything the renew screen needs. */
@@ -158,34 +198,16 @@ export interface DeliveryItem {
   source: DeliveryItemSource;
   /** Set when this line was materialised from a bundle the customer bought. */
   package?: { id: number; name: string } | null;
-
-  /**
-   * Swap state — all server-decided.
-   *
-   * A position gets exactly one exchange and is then settled for good, which is
-   * what `swap_locked` records. `can_swap` already folds in the cutoff, the lock
-   * and whether the category is swappable at all, so the UI must never re-derive
-   * it from dates or flags of its own.
-   */
-  swap_locked: boolean;
-  swap_locked_at: string | null;
-  was_swapped: boolean;
-  /** What the plan originally scheduled here, once it has been swapped away. */
-  swapped_from: string | null;
-  can_swap: boolean;
-  swap_blocked_reason: SwapBlockedReason | null;
-  swap_blocked_message: string | null;
 }
 
 /**
  * `App\Http\Resources\Customer\DailyDeliveryResource`
  *
  * One row per **meal** per calendar day. A subscription covering breakfast,
- * lunch and dinner has three of these per date — which is what makes moving
- * tonight's fish onto today's lunch a move between two plates the customer
- * already owns.
+ * lunch and dinner has three of these per date. The whole meal is what trades
+ * places with another day, never one of its dishes.
  */
-export interface Delivery {
+export interface Delivery extends MealSwapState {
   id: number;
   subscription_id: number;
   /** YYYY-MM-DD */
@@ -231,16 +253,33 @@ export interface SubscriptionQuota {
 /**
  * POST /subscriptions
  *
- * There is no meal to choose: the subscription covers every one its plan
- * serves, read from the plan's weekly menu server-side.
+ * An admin's plan (`plan_id`) or the customer's own (`custom`), on exactly the
+ * chosen days, with a box for every meal of the first seven. The server checks
+ * all of it again, the price included.
  */
-export interface CreateSubscriptionPayload {
-  plan_id: number;
+export type CreateSubscriptionPayload = PlanChoiceInput & {
+  delivery_dates: string[];
+  selections: BoxSelection[];
+  avoid_allergens: string[];
   address_id?: number | null;
-  /** YYYY-MM-DD — must be tomorrow or later. */
-  start_date: string;
+  /** Only the meals that go somewhere else than `address_id`. */
+  addresses?: { slot_id: number; address_id: number }[];
+  /** The total on screen: a different one is refused with 409 `price_changed`. */
+  expected_total?: number;
   /** Omitted: the API's default gateway. Cash is allowed on a plan. */
   gateway?: 'moyasar' | 'cash' | 'manual';
+};
+
+/** PATCH /subscriptions/{id}/address: one meal, or all of them without `slot_id`. */
+export interface ChangeAddressPayload {
+  address_id: number;
+  slot_id?: number;
+}
+
+/** What an address change did: meals already being prepared keep the old one. */
+export interface AddressChange {
+  updated: number;
+  kept: number;
 }
 
 /** POST /subscriptions/{id}/pause */

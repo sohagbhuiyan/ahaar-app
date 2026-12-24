@@ -67,7 +67,8 @@
     "pay": "Pay in cash to the rider when your food arrives.",
     "overCap": "Cash is only available on orders up to {{amount}}. This order will be paid by card.",
     "cardHint": "Leave this unticked to pay securely by card now.",
-    "exactChange": "Please have the exact amount ready — riders may not carry change."
+    "exactChange": "Please have the exact amount ready — riders may not carry change.",
+    "planBooked": "Your plan is booked. We will confirm it shortly; pay in cash at the first delivery."
   },
   "addons": {
     "included": "Included",
@@ -92,7 +93,7 @@
     "pastCutoff": "This day has passed its cutoff, so nothing more can be added to it.",
     "emptyTitle": "No extras available",
     "emptyBody": "The kitchen isn't offering add-ons right now.",
-    "packages": "Packages",
+    "packages": "Meal Boxes",
     "singleItems": "Single items"
   },
   "guest": {
@@ -158,18 +159,9 @@
     "emptyTitle": "Nothing selected",
     "emptyBody": "Pick a plan to get started.",
     "browsePlans": "Browse plans",
-    "stale": "This selection is over a day old — the price will be confirmed by the server when you continue.",
     "mealsPerDay": "{{meals}} a day for {{days}}",
-    "everyMealDaily": "Every meal in this plan, daily for {{days}}",
-    "starts": "Starts",
-    "choosing": "Choosing…",
     "meals": "Meals",
     "chargedOnce": "Charged once. The final total is confirmed at checkout.",
-    "mealsIncluded": "Meals included",
-    "mealsIncludedHint": "Every one of these is delivered daily for the whole plan.",
-    "loadingMeals": "Loading meals…",
-    "startDate": "Start date",
-    "startDateHint": "Deliveries begin on this day. A day is unavailable once any of your meals has closed for it.",
     "subscribe": "Subscribe · {{amount}}",
     "signInToStart": "Sign in to start this plan"
   },

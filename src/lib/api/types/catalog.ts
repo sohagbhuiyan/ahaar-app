@@ -7,6 +7,7 @@
  * already parsed to `number`, so components never call `parseFloat`.
  */
 
+import type { MealBox } from './builder';
 import type { LocationSource } from './geo';
 
 /** Nested category, as embedded by `MenuItemResource`. */
@@ -43,6 +44,8 @@ export interface MenuItem {
   base_price: number;
   dietary_tags: string[];
   allergens: string[];
+  /** False: nobody has said what is in it yet, which is not the same as "none". */
+  allergens_declared?: boolean;
   is_addon: boolean;
   /**
    * Whether the add-on is free for subscribers.
@@ -150,6 +153,14 @@ export interface PlanQuotaSummary {
   default_count: number | null;
 }
 
+/** The meal boxes a plan offers on one weekday, per meal. */
+export interface PlanBoxDay {
+  /** ISO weekday: 1 = Monday … 7 = Sunday. */
+  day_number: number;
+  day_name: string;
+  slots: { slot_id: number; slot?: PlanSlot; boxes: MealBox[] }[];
+}
+
 /** `App\Http\Resources\Customer\PlanResource` */
 export interface Plan {
   id: number;
@@ -168,6 +179,12 @@ export interface Plan {
   price: number;
   /** ISO-4217, from the backend's `payments.currency` config. */
   currency: string;
+  /** classic / premium / luxury; null when the admin set none. */
+  subscription_type?: string | null;
+  /** Put together by a customer; never listed for others. */
+  is_custom?: boolean;
+  /** Detail endpoint only. Empty on a plan that still has a dish menu. */
+  box_menu?: PlanBoxDay[];
   /**
    * The meals this plan covers, derived server-side from its `plan_menus`.
    * Present on both `GET /plans` and `GET /plans/{id}`; `undefined` means the

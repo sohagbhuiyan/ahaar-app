@@ -5,7 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
-import { FoodImage, MediaGallery, OfflineBanner, ScreenHeader } from '@/components/shared';
+import { AllergenLine, FoodImage, MediaGallery, OfflineBanner, ScreenHeader } from '@/components/shared';
 import {
   Badge,
   Button,
@@ -73,7 +73,7 @@ export default function PackageDetailScreen() {
   }
 
   const alaCarte = pkg.a_la_carte_price ?? 0;
-  const saving = alaCarte > pkg.price ? alaCarte - pkg.price : 0;
+  const saving = !pkg.coming_soon && alaCarte > pkg.price ? alaCarte - pkg.price : 0;
   const contents = pkg.items ?? [];
 
   const addToOrder = () => {
@@ -101,13 +101,11 @@ export default function PackageDetailScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Edge to edge like the cover it replaces; a real gallery gets a
-            little more height, since the pictures are the point of it. */}
+        {/* Edge to edge, and square like every catalogue picture. */}
         <MediaGallery
           images={pkg.gallery}
           video={pkg.video}
           label={pkg.name}
-          className="h-56"
           thumbnailsInset={20}
           fallback={
             <FoodImage
@@ -115,7 +113,7 @@ export default function PackageDetailScreen() {
               label={pkg.name}
               glyph="🍱"
               glyphSize="lg"
-              className="h-48 w-full"
+              follow className="aspect-square w-full"
             />
           }
         />
@@ -125,7 +123,9 @@ export default function PackageDetailScreen() {
             <Text className="text-3xl font-bold text-text-primary">
               {formatMoney(pkg.price)}
             </Text>
-            {saving > 0 ? (
+            {pkg.coming_soon ? (
+              <Badge label={t('catalog.package.comingSoon')} variant="warning" className="mb-1" />
+            ) : saving > 0 ? (
               <>
                 <Text className="mb-1 text-sm text-text-muted line-through">
                   {formatMoney(alaCarte)}
@@ -164,7 +164,12 @@ export default function PackageDetailScreen() {
                         glyphSize="sm"
                         className="h-12 w-12 rounded-xl"
                       />
-                      <Text className="flex-1 text-sm text-text-primary">{item.name}</Text>
+                      <View className="flex-1">
+                        <Text className="text-sm text-text-primary">{item.name}</Text>
+                        {item.allergens.length > 0 ? (
+                          <AllergenLine allergens={item.allergens} declared className="mt-0.5" />
+                        ) : null}
+                      </View>
                       {item.quantity > 1 ? (
                         <Text className="text-sm font-bold text-brand-500">
                           ×{item.quantity}
@@ -176,6 +181,11 @@ export default function PackageDetailScreen() {
               </View>
             </Card>
 
+            <AllergenLine
+              allergens={pkg.allergens}
+              declared={pkg.allergens_declared}
+              className="mt-3 text-xs"
+            />
             <Text className="mt-2 text-xs text-text-muted">
               {t('catalog.package.boxNote')}
             </Text>
@@ -183,27 +193,35 @@ export default function PackageDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {/* Purchase bar */}
-      <View className="border-t border-border px-5 pb-6 pt-4">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-sm font-semibold text-text-secondary">
-            {t('catalog.package.boxes')}
+      {/* Purchase bar, or why there is none */}
+      {pkg.coming_soon ? (
+        <View testID="package-coming-soon" className="border-t border-border px-5 pb-6 pt-4">
+          <Text className="text-center text-sm font-semibold text-text-secondary">
+            {t('catalog.package.comingSoonNote')}
           </Text>
-          <Stepper
-            value={qty}
-            min={1}
-            max={MAX_LINE_QUANTITY}
-            label={t('catalog.quantityOf', { name: pkg.name })}
-            onChange={setQty}
+        </View>
+      ) : (
+        <View className="border-t border-border px-5 pb-6 pt-4">
+          <View className="mb-3 flex-row items-center justify-between">
+            <Text className="text-sm font-semibold text-text-secondary">
+              {t('catalog.package.boxes')}
+            </Text>
+            <Stepper
+              value={qty}
+              min={1}
+              max={MAX_LINE_QUANTITY}
+              label={t('catalog.quantityOf', { name: pkg.name })}
+              onChange={setQty}
+            />
+          </View>
+
+          <Button
+            label={t('catalog.package.addWithPrice', { price: formatMoney(pkg.price * qty) })}
+            size="lg"
+            onPress={addToOrder}
           />
         </View>
-
-        <Button
-          label={t('catalog.package.addWithPrice', { price: formatMoney(pkg.price * qty) })}
-          size="lg"
-          onPress={addToOrder}
-        />
-      </View>
+      )}
     </SafeAreaView>
   );
 }

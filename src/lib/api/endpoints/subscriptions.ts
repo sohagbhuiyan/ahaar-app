@@ -6,13 +6,13 @@
  * is **double-wrapped**: `{ data: { subscription: {...} } }`. Activation (and
  * therefore delivery generation) happens when the payment succeeds, not here.
  *
- * A subscription covers **every meal its plan serves** — there is no slot to
- * send. The covered meals come back as `slots`, read from the plan's weekly
- * menu server-side and frozen at purchase.
+ * What is bought is an admin's plan or the customer's own, built with
+ * `./builder`; the covered meals come back as `slots`, frozen at purchase.
  */
 import { apiClient, unwrap } from '../client';
 import { checkoutUrlOf } from '../placement';
 import {
+  normalizeAddressChange,
   normalizePaginated,
   normalizeQuota,
   normalizeRenewalContext,
@@ -20,6 +20,8 @@ import {
 } from '../normalize';
 import type { ApiEnvelope, PageParams, Paginated } from '../types/common';
 import type {
+  AddressChange,
+  ChangeAddressPayload,
   CreateSubscriptionPayload,
   PauseSubscriptionPayload,
   RenewalContext,
@@ -163,6 +165,24 @@ export async function resumeSubscription(
     `/subscriptions/${id}/pause/${date}`,
   );
   return normalizeSubscription(unwrap(data));
+}
+
+/**
+ * PATCH /subscriptions/{id}/address
+ *
+ * Sends one meal (`slot_id`) or every meal to another saved address. Meals the
+ * kitchen is already preparing keep the old one.
+ */
+export async function changeSubscriptionAddress(
+  id: number | string,
+  payload: ChangeAddressPayload,
+): Promise<{ subscription: Subscription; change: AddressChange }> {
+  const { data } = await apiClient.patch<ApiEnvelope<Raw>>(`/subscriptions/${id}/address`, payload);
+  const body = unwrap(data);
+  return {
+    subscription: normalizeSubscription(body),
+    change: normalizeAddressChange(body.address_change),
+  };
 }
 
 // ── Renewal ("pay to continue") ─────────────────────────────────────────────

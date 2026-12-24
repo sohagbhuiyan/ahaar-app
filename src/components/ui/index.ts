@@ -22,6 +22,7 @@ export { Skeleton, SkeletonText, SkeletonCard } from './Skeleton';
 export { Input } from './Input';
 export { PasswordInput } from './PasswordInput';
 export { PhoneInput } from './PhoneInput';
+export { AnimatedAmount, Celebration, ProgressBar, StaggerItem, StepTransition } from './Motion';
 export { PressableScale } from './PressableScale';
 export { Stepper } from './Stepper';
 export { Tabs, type TabItem } from './Tabs';

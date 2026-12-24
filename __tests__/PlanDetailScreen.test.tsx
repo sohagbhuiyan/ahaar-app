@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import PlanDetailScreen from '@/app/plan/[id]';
 import { getPlan } from '@/lib/api/endpoints/plans';
 import type { MenuItem, Plan, PlanScheduleItem } from '@/lib/api/types/catalog';
+import { useCartStore } from '@/lib/store';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -148,5 +149,40 @@ describe('Plan detail', () => {
     });
 
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/plans');
+  });
+});
+
+describe('PlanDetailScreen with meal boxes', () => {
+  const mealBox = (id: number, name: string, allergens: string[], declared = true) => ({
+    id, name, description: null, image_url: null, subscription_type: 'classic', allergens, allergens_declared: declared,
+    items: [{ menu_item_id: id * 10, name: `Dish of ${name}`, image_url: null, quantity: 1, allergens }],
+  });
+
+  it('leaves out boxes with a food the customer avoids, and opens the others', async () => {
+    useCartStore.getState().clear();
+    useCartStore.getState().answer({ allergies: ['prawn'] });
+    mockGetPlan.mockResolvedValue({
+      ...plan,
+      schedule: [],
+      box_menu: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+        day_number: n, day_name: `Day ${n}`,
+        slots: [{ slot_id: 1, slot: breakfast, boxes: [
+          mealBox(1, 'Egg Box', ['eggs']), mealBox(2, 'Prawn Box', ['prawn']),
+          mealBox(3, 'Seafood Box', ['shellfish']), mealBox(4, 'Unchecked Box', [], false),
+        ] }],
+      })),
+    } as unknown as Plan);
+    await render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
+        <PlanDetailScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Egg Box')).toBeTruthy();
+    for (const name of ['Prawn Box', 'Seafood Box', 'Unchecked Box']) expect(screen.queryByText(name)).toBeNull();
+    expect(screen.getByTestId('plan-boxes-hidden')).toHaveTextContent(/3 boxes are hidden/);
+    await fireEvent.press(screen.getByTestId('inside-1'));
+    expect(await screen.findByTestId('box-details')).toBeTruthy();
+    useCartStore.getState().clear();
   });
 });

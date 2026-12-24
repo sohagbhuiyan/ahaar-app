@@ -1,4 +1,4 @@
-import type { Delivery, DeliveryItem, Subscription } from '@/lib/api/types/subscription';
+import type { Delivery, Subscription } from '@/lib/api/types/subscription';
 import { addDays, pickSubscriptionHint, subscriptionProgress } from '@/lib/subscriptionProgress';
 
 const TODAY = '2026-12-10';
@@ -19,6 +19,12 @@ function delivery(over: Partial<Delivery> = {}): Delivery {
     before_cutoff: true,
     is_trackable: false,
     delivered_at: null,
+    box: null,
+    can_swap: false,
+    swap_blocked_reason: null,
+    swap_blocked_message: null,
+    was_swapped: false,
+    swapped_from: null,
     items: [],
     ...over,
   };
@@ -28,6 +34,29 @@ const sub = (over: Partial<Subscription> = {}) =>
   ({ status: 'active', start_date: '2026-12-01', end_date: '2026-12-30', ...over }) as Subscription;
 
 describe('subscriptionProgress', () => {
+  it('counts picked days instead of the calendar between them', () => {
+    const picked = sub({
+      start_date: '2026-12-07',
+      end_date: '2026-12-21',
+      delivery_dates: ['2026-12-07', '2026-12-10', '2026-12-14', '2026-12-21'],
+    });
+    expect(subscriptionProgress(picked, undefined, TODAY)).toMatchObject({
+      day: 2,
+      totalDays: 4,
+      daysLeft: 2,
+    });
+    // A skipped day is made up for later: the deliveries know, the picked dates do not.
+    const deliveries = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-22'].map((date) =>
+      delivery({ delivery_date: date }),
+    );
+    deliveries.push(delivery({ delivery_date: '2026-12-10', status: 'paused' }));
+    expect(subscriptionProgress(picked, deliveries, '2026-12-21')).toMatchObject({
+      day: 3,
+      totalDays: 4,
+      daysLeft: 1,
+    });
+  });
+
   it('counts the plan day and the days left from the dates', () => {
     const p = subscriptionProgress(sub(), [], TODAY);
     expect(p).toMatchObject({ day: 10, totalDays: 30, daysLeft: 20 });
@@ -83,8 +112,6 @@ describe('pickSubscriptionHint', () => {
       now: NOW,
     });
 
-  const swappable = { can_swap: true, is_addon: false } as DeliveryItem;
-
   it('says a paused plan is paused before anything else', () => {
     expect(pick(sub({ status: 'paused' }), [delivery({ delivery_date: addDays(TODAY, 1) })])).toEqual({
       kind: 'paused',
@@ -109,13 +136,13 @@ describe('pickSubscriptionHint', () => {
     expect(pick(sub(), [locked])).toBeNull();
   });
 
-  it('offers a swap when an upcoming plate can be swapped', () => {
-    const later = delivery({ delivery_date: addDays(TODAY, 3), items: [swappable] });
+  it('offers a swap when an upcoming meal can be swapped', () => {
+    const later = delivery({ delivery_date: addDays(TODAY, 3), can_swap: true });
     expect(pick(sub(), [later])).toEqual({ kind: 'swapAvailable' });
   });
 
   it('ignores swaps on meals already delivered', () => {
-    const done = delivery({ status: 'delivered', items: [swappable] });
+    const done = delivery({ status: 'delivered', can_swap: true });
     expect(pick(sub(), [done])).toBeNull();
   });
 

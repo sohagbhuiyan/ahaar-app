@@ -48,6 +48,8 @@ export interface PaymentMethods {
     mode: 'test' | 'live';
     /** The flat fee an ORDER paid by card adds, e.g. "1.00" (display only; the server prices it). */
     order_fee?: string;
+    /** The same for a plan or a renewal paid by card. */
+    subscription_fee?: string;
   };
   card: { enabled: boolean };
   cash: { enabled: boolean; max_amount: string | null; subscriptions: boolean };

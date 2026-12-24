@@ -130,7 +130,7 @@ export default function SubscriptionsScreen() {
                       </View>
 
                       <Badge
-                        label={t(`common.status.${subscription.status}`, { defaultValue: subscription.status })}
+                        label={subscription.awaiting_acceptance ? t('account.cashPlan.status') : t(`common.status.${subscription.status}`, { defaultValue: subscription.status })}
                         variant={STATUS_VARIANT[subscription.status] ?? 'muted'}
                         className="capitalize"
                       />

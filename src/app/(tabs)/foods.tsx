@@ -1,23 +1,15 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  I18nManager,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { I18nManager, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FoodCard, OfflineBanner } from '@/components/shared';
+import { FilterChips, FoodCard, OfflineBanner, SearchField } from '@/components/shared';
 import {
   Button,
   EmptyState,
   ErrorState,
-  Input,
-  LoadMore,
   SkeletonCard,
   Stepper,
 } from '@/components/ui';
@@ -31,7 +23,7 @@ import {
   useInstantOrderTotal,
 } from '@/lib/store';
 import { colors } from '@/lib/theme';
-import { cn, formatMoney } from '@/lib/utils';
+import { formatMoney } from '@/lib/utils';
 
 /**
  * The public catalogue.
@@ -41,8 +33,9 @@ import { cn, formatMoney } from '@/lib/utils';
  * checkout, by `/order`.
  *
  * ── Layout note ─────────────────────────────────────────────────────────────
- * Everything above the rows (title, search, category chips) is the list's
- * `ListHeaderComponent` rather than a sibling of it. As siblings they competed
+ * The title and search stay above the list, so a search can be changed from any
+ * point in it. Everything else above the rows (category chips, meal boxes) is the
+ * list's `ListHeaderComponent` rather than a sibling of it. As siblings they competed
  * with the list for vertical space in the column, and the horizontal chip
  * `ScrollView` in particular has no intrinsic height to shrink to — which is
  * what left the catalogue rendering into zero height on some devices. Inside
@@ -73,18 +66,33 @@ export default function FoodsScreen() {
     isError,
     error,
     refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
+    foundElsewhere,
   } = useFilteredFoods();
 
   // Derived from the unfiltered catalogue, so picking one category never hides
   // the others — see `useFoodCategories`.
   const categories = useFoodCategories();
   const { data: packages } = usePackages();
+  // The link counts what can be ordered; with only announced boxes it says so.
+  const boxesOnSale = packages?.filter((pkg) => !pkg.coming_soon).length ?? 0;
 
   const quantityFor = (menuItemId: number) =>
     lines.find((l) => l.menu_item_id === menuItemId)?.quantity ?? 0;
+
+  // Another search or category is another list: start it at its beginning.
+  const listRef = useRef<FlashListRef<MenuItem>>(null);
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [searchTerm, categorySlug, addonsOnly]);
+
+  // The keyboard takes half the screen while typing: leave the rest to the results.
+  const searching = searchTerm.trim() !== '';
+
+  /** Back to every category; what was typed stays. */
+  const clearChips = () => {
+    setCategory(null);
+    setAddonsOnly(false);
+  };
 
   const openItem = (item: MenuItem) => router.push(`/food/${item.id}`);
 
@@ -98,55 +106,46 @@ export default function FoodsScreen() {
 
   const listHeader = (
     <View className="pb-1">
-      <View className="pb-3 pt-2">
-        <Text className="text-2xl font-bold text-text-primary">{t('catalog.foods.title')}</Text>
-        <Text className="mt-1 text-sm text-text-secondary">
-          {t('catalog.foods.subtitle')}
-        </Text>
-      </View>
+      {searching ? null : (
+        <Text className="pb-3 text-sm text-text-secondary">{t('catalog.foods.subtitle')}</Text>
+      )}
 
-      <Input
-        placeholder={t('catalog.foods.searchPlaceholder')}
-        value={searchTerm}
-        onChangeText={setSearchTerm}
-        autoCapitalize="none"
-        returnKeyType="search"
-        clearButtonMode="while-editing"
-        containerClassName="pb-3"
+      <FilterChips
+        className="pb-3"
+        chips={[
+          { key: 'all', label: t('common.all'), active: !addonsOnly && !categorySlug, onPress: clearChips },
+          ...categories.map(({ slug, name }) => ({
+            key: slug,
+            label: name,
+            active: categorySlug === slug,
+            onPress: () => setCategory(slug),
+          })),
+          {
+            key: 'addons',
+            label: t('catalog.foods.addons'),
+            active: addonsOnly,
+            onPress: () => setAddonsOnly(!addonsOnly),
+          },
+        ]}
       />
 
-      {/* Negative margin cancels the list's horizontal padding so the chip row
-          bleeds to the screen edge and reads as scrollable. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
-        style={{ marginHorizontal: -20 }}
-        className="pb-3"
-      >
-        <Chip label={t('common.all')} active={!addonsOnly && !categorySlug} onPress={reset} />
-        {categories.map(({ slug, name }) => (
-          <Chip
-            key={slug}
-            label={name}
-            active={categorySlug === slug}
-            onPress={() => setCategory(slug)}
-          />
-        ))}
-        <Chip
-          label={t('catalog.foods.addons')}
-          active={addonsOnly}
-          onPress={() => setAddonsOnly(!addonsOnly)}
-        />
-      </ScrollView>
+      {hasFilters && items.length > 0 ? (
+        <Text accessibilityLiveRegion="polite" className="pb-3 text-xs text-text-muted">
+          {t('catalog.search.results', { count: items.length })}
+        </Text>
+      ) : null}
 
       {/* Meal boxes are a different product from a dish — a fixed bundle at one
           price — so they get a route out rather than a chip that would imply
           they filter this same list. */}
-      {packages && packages.length > 0 ? (
+      {!searching && packages && packages.length > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('catalog.foods.browseMealBoxes', { count: packages.length })}
+          accessibilityLabel={
+            boxesOnSale > 0
+              ? t('catalog.foods.browseMealBoxes', { count: boxesOnSale })
+              : `${t('home.mealBoxes.title')}: ${t('catalog.package.comingSoon')}`
+          }
           onPress={() => router.push('/packages')}
           className="mb-3 flex-row items-center gap-3 rounded-2xl border border-border bg-surface-secondary px-4 py-3 active:opacity-80"
         >
@@ -156,7 +155,9 @@ export default function FoodsScreen() {
               {t('home.mealBoxes.title')}
             </Text>
             <Text className="text-xs text-text-muted">
-              {t('catalog.foods.mealBoxesCount', { count: packages.length })}
+              {boxesOnSale > 0
+                ? t('catalog.foods.mealBoxesCount', { count: boxesOnSale })
+                : t('catalog.package.comingSoon')}
             </Text>
           </View>
           <Text className="text-lg text-text-muted">{I18nManager.isRTL ? '‹' : '›'}</Text>
@@ -168,6 +169,17 @@ export default function FoodsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top', 'left', 'right']}>
       <OfflineBanner />
+
+      <View className="px-5 pb-3 pt-2">
+        <Text className="mb-3 text-2xl font-bold text-text-primary">
+          {t('catalog.foods.title')}
+        </Text>
+        <SearchField
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={t('catalog.foods.searchPlaceholder')}
+        />
+      </View>
 
       <View className="flex-1">
         {isLoading ? (
@@ -185,7 +197,10 @@ export default function FoodsScreen() {
           />
         ) : (
           <FlashList
+            ref={listRef}
             data={items}
+            // On by default: it holds on to a row, and so opens a new list halfway.
+            maintainVisibleContentPosition={{ disabled: true }}
             keyExtractor={(item) => String(item.id)}
             // FlashList v2 measures rows itself — `estimatedItemSize` was removed
             // in 2.0 and passing it is now a type error.
@@ -194,6 +209,7 @@ export default function FoodsScreen() {
             ItemSeparatorComponent={() => <View className="h-3" />}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             refreshControl={
               <RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} />
             }
@@ -207,17 +223,14 @@ export default function FoodsScreen() {
                       ? t('catalog.foods.tryCategory')
                       : t('catalog.foods.emptyDescription')
                 }
-                actionLabel={hasFilters ? t('catalog.foods.clearFilters') : undefined}
-                onAction={hasFilters ? reset : undefined}
-              />
-            }
-            ListFooterComponent={
-              <LoadMore
-                hasMore={hasNextPage}
-                loading={isFetchingNextPage}
-                onPress={() => fetchNextPage()}
-                label={t('catalog.foods.loadMore')}
-                className="px-0"
+                actionLabel={
+                  foundElsewhere > 0
+                    ? t('catalog.search.everywhere', { count: foundElsewhere })
+                    : hasFilters
+                      ? t('catalog.foods.clearFilters')
+                      : undefined
+                }
+                onAction={foundElsewhere > 0 ? clearChips : hasFilters ? reset : undefined}
               />
             }
             renderItem={({ item }) => {
@@ -306,36 +319,5 @@ function BasketBar({ onPress }: { onPress: () => void }) {
         </Text>
       </Pressable>
     </View>
-  );
-}
-
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      className={cn(
-        'rounded-2xl px-4 py-2',
-        active ? 'bg-brand-500' : 'bg-surface-muted',
-      )}
-    >
-      <Text
-        className={cn(
-          'text-sm font-bold capitalize',
-          active ? 'text-text-inverse' : 'text-text-secondary',
-        )}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }

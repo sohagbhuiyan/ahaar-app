@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FoodImage, OfflineBanner, ScreenHeader } from '@/components/shared';
+import { AllergenLine, FoodImage, OfflineBanner, ScreenHeader } from '@/components/shared';
 import {
   Badge,
   Button,
@@ -15,11 +15,15 @@ import {
   Skeleton,
   SkeletonText,
 } from '@/components/ui';
-import type { PlanScheduleDay, PlanScheduleItem } from '@/lib/api/types/catalog';
+import { BoxDetails, type OpenBox } from '@/components/subscribe/BoxDetails';
+import { DishList } from '@/components/subscribe/BoxOption';
+import type { PlanBoxDay, PlanScheduleDay, PlanScheduleItem } from '@/lib/api/types/catalog';
 import { isNotFound } from '@/lib/api/types/common';
-import { usePlan } from '@/lib/query/hooks';
+import { boxSuits } from '@/lib/constants/diet';
+import { usePlan, useProfile } from '@/lib/query/hooks';
 import { slotWindow } from '@/lib/slots';
 import { useCartStore } from '@/lib/store';
+import { allAllergies } from '@/lib/subscriptionBuilder';
 import { cn, formatMoney, isoWeekdayForDate, todayISO } from '@/lib/utils';
 
 
@@ -40,7 +44,7 @@ export default function PlanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const { data: plan, isLoading, isError, error, refetch } = usePlan(id);
-  const selectPlan = useCartStore((s) => s.selectPlan);
+  const choosePlan = useCartStore((s) => s.choosePlan);
 
   // Open on today's weekday when the plan serves it — the customer's most
   // likely reference point — otherwise the first day it does serve.
@@ -50,6 +54,10 @@ export default function PlanDetailScreen() {
   // Memoised so the empty-array fallback isn't a fresh identity on every
   // render, which would defeat the `activeDay` memo below.
   const schedule = useMemo(() => plan?.schedule ?? [], [plan]);
+
+  // A plan of meal boxes shows the boxes on offer; its `schedule` would only
+  // name the first one.
+  const boxMenu = plan?.box_menu?.length ? plan.box_menu : null;
 
   const activeDay = useMemo(() => {
     if (schedule.length === 0) return null;
@@ -61,14 +69,8 @@ export default function PlanDetailScreen() {
 
   const onSubscribe = () => {
     if (!plan) return;
-    selectPlan({
-      id: plan.id,
-      name: plan.name,
-      duration_days: plan.duration_days,
-      price: plan.price,
-      currency: plan.currency,
-    });
-    router.push('/checkout');
+    choosePlan({ kind: 'plan', planId: plan.id, name: plan.name, days: plan.duration_days });
+    router.push('/subscribe' as Href);
   };
 
   const openDish = (menuItemId: number) =>
@@ -126,7 +128,7 @@ export default function PlanDetailScreen() {
           uri={plan.image_url}
           label={plan.name}
           glyphSize="lg"
-          className="h-44 w-full"
+          follow className="aspect-square w-full"
           testID="plan-hero"
         />
 
@@ -208,7 +210,9 @@ export default function PlanDetailScreen() {
         </View>
 
         {/* The week */}
-        {schedule.length > 0 ? (
+        {boxMenu ? (
+          <BoxMenu days={boxMenu} today={todayWeekday} />
+        ) : schedule.length > 0 ? (
           <View className="mt-6">
             <Text className="mb-3 px-5 text-lg font-bold text-text-primary">
               {t('catalog.planDetail.eachDay')}
@@ -298,6 +302,102 @@ export default function PlanDetailScreen() {
         />
       </View>
     </SafeAreaView>
+  );
+}
+
+/**
+ * The meal boxes to choose from, per weekday and meal. Boxes with a food this
+ * customer avoids are left out here too, as they will be when choosing.
+ */
+function BoxMenu({ days, today }: { days: PlanBoxDay[]; today: number }) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [inside, setInside] = useState<OpenBox | null>(null);
+  const day = days.find((d) => d.day_number === (picked ?? today)) ?? days[0];
+  const answered = useCartStore((s) => s.answers.allergies);
+  const { data: profile } = useProfile();
+  const avoid = allAllergies(answered, profile?.dietary_preferences?.avoid_allergens);
+  const hidden = day.slots.reduce(
+    (n, slot) => n + slot.boxes.filter((box) => !boxSuits(box, avoid)).length,
+    0,
+  );
+
+  return (
+    <View className="mt-6">
+      <Text className="px-5 text-lg font-bold text-text-primary">
+        {t('catalog.planDetail.boxesTitle')}
+      </Text>
+      <Text className="mb-3 mt-0.5 px-5 text-xs text-text-muted">
+        {t('catalog.planDetail.boxesHint')}
+      </Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
+        style={{ flexGrow: 0 }}
+      >
+        {days.map((d) => {
+          const active = d.day_number === day.day_number;
+          return (
+            <Pressable
+              key={d.day_number}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => setPicked(d.day_number)}
+              className={cn('rounded-2xl px-4 py-2.5', active ? 'bg-brand-500' : 'bg-surface-muted')}
+            >
+              <Text className={cn('text-sm font-bold', active ? 'text-text-inverse' : 'text-text-secondary')}>
+                {t(`common.weekdays.short.${d.day_number}`, { defaultValue: d.day_name })}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {day.slots.map((slot) => (
+        <View key={slot.slot_id} className="mt-4 px-5">
+          <Text className="mb-2 text-sm font-bold text-text-primary">
+            {slot.slot?.name ?? t('catalog.planDetail.mealFallback', { id: slot.slot_id })}
+          </Text>
+          <View className="gap-3">
+            {slot.boxes.every((box) => !boxSuits(box, avoid)) ? (
+              <Text className="text-sm text-text-muted">{t('builder.inside.noneSuit')}</Text>
+            ) : null}
+            {slot.boxes.filter((box) => boxSuits(box, avoid)).map((box) => (
+              <Card key={box.id}>
+                <View className="flex-row gap-3 p-3">
+                  <FoodImage uri={box.image_url} glyph="🍱" className="h-20 w-20 rounded-2xl" />
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-text-primary">{box.name}</Text>
+                    <DishList items={box.items} className="mt-1" />
+                    <AllergenLine
+                      allergens={box.allergens}
+                      declared={box.allergens_declared}
+                      className="mt-1.5"
+                    />
+                    <Button
+                      testID={`inside-${box.id}`}
+                      label={t('builder.inside.open')}
+                      accessibilityLabel={t('builder.inside.openLabel', { box: box.name })}
+                      variant="ghost"
+                      size="sm"
+                      fullWidth={false}
+                      onPress={() => setInside({ box, when: slot.slot?.name })}
+                    />
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </View>
+        </View>
+      ))}
+      {hidden > 0 ? (
+        <Text testID="plan-boxes-hidden" className="mt-4 px-5 text-xs text-text-muted">
+          {t('builder.inside.hidden', { count: hidden })}
+        </Text>
+      ) : null}
+      <BoxDetails open={inside} onClose={() => setInside(null)} />
+    </View>
   );
 }
 

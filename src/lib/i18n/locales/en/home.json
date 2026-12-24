@@ -30,7 +30,7 @@
     "title": "Your subscription"
   },
   "mealBoxes": {
-    "title": "Meal boxes",
+    "title": "Meal Boxes",
     "subtitle": "Complete meals at one price"
   },
   "categories": {
@@ -85,8 +85,8 @@
     "subtitle": "From subscription to your table — no planning, no shopping, no cleanup.",
     "steps": {
       "1": {
-        "title": "Choose your plan",
-        "body": "Pick a short taster or a full monthly plan. Set the meals you want and your dietary preferences."
+        "title": "Tell us what suits you",
+        "body": "Allergies, meals, days and type. We show the plans that fit, or you build your own."
       },
       "2": {
         "title": "We cook fresh daily",
@@ -98,7 +98,7 @@
       },
       "4": {
         "title": "Eat, swap, adjust",
-        "body": "Trade a dish, add an extra or skip a day from your plan — you stay in full control."
+        "body": "Swap a meal box with another day, add an extra or skip a day. You stay in full control."
       }
     }
   },
@@ -116,8 +116,8 @@
         "body": "Calories and protein on every dish, so hitting your goals is easy."
       },
       "swap": {
-        "title": "Swap any dish",
-        "body": "Trade a meal for another in the same week. No calls, no fees."
+        "title": "Swap your meals",
+        "body": "Trade a meal box with another day of your plan. No calls, no fees."
       },
       "delivery": {
         "title": "Reliable daily delivery",
@@ -175,7 +175,7 @@
       },
       "change": {
         "q": "Can I change what arrives?",
-        "a": "Open your plan, tap the day, and swap a dish for another meal in the same week. Each dish can be swapped once, up to its cutoff."
+        "a": "Yes. Before you pay you choose a meal box for each meal. Afterwards, open your plan, tap the day and swap the whole meal with another day. Each meal can be swapped once, up to its cutoff."
       },
       "fresh": {
         "q": "How is the food kept fresh?",

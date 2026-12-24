@@ -38,45 +38,27 @@ export async function getFood(id: number | string): Promise<MenuItem> {
   return normalizeMenuItem(data.data);
 }
 
-/**
- * Convenience wrapper for the add-on picker: the catalogue restricted to
- * `is_addon = true`.
- *
- * NOTE: this returns *every* add-on in the catalogue, not the add-ons offerable
- * on a particular day/slot, and it carries no free/paid flag — the backend does
- * not model either yet. See `./addons.ts`.
- */
-export async function getAddonCatalogue(
-  page?: number,
-): Promise<Paginated<MenuItem>> {
-  return getFoods({ addons_only: true, page });
-}
-
-/** 20 pages x 50 rows — far past any real add-on catalogue, and a hard stop. */
-const MAX_ADDON_PAGES = 20;
+/** 40 pages x 50 rows — far past any real menu, and a hard stop. */
+const MAX_PAGES = 40;
 
 /**
- * Every add-on, across all pages.
- *
- * `ExtraOrderSheet` shows the whole add-on catalogue in one scrollable picker
- * and has no way to ask for more, so a paged answer here is silently a wrong
- * one: the customer simply cannot see add-on 51. This is the same shape as
- * `getAllDeliveries` in `./menu.ts` — the consumer always wants the complete
- * set, so the paging is resolved here rather than left half-done in the UI.
+ * Every dish that fits, across all pages. The API sends 50 at a time, and a list
+ * that stops at the first page silently hides the rest: nobody can search for,
+ * or pick, what was never loaded.
  */
-export async function getAllAddons(): Promise<MenuItem[]> {
-  const first = await getAddonCatalogue();
-  const all = [...first.data];
-
-  // A guard, not an expectation: `last_page` is the server's own count, and a
-  // malformed one must not turn a list into an unbounded request loop.
-  const lastPage = Math.min(first.meta.last_page ?? 1, MAX_ADDON_PAGES);
-
-  for (let page = 2; page <= lastPage; page++) {
-    const next = await getAddonCatalogue(page);
-    all.push(...next.data);
-    if (next.data.length === 0) break;
-  }
-
-  return all;
+export async function getAllFoods(
+  filters: Omit<MenuItemFilters, 'page'> = {},
+): Promise<MenuItem[]> {
+  const first = await getFoods(filters);
+  const last = Math.min(first.meta.last_page ?? 1, MAX_PAGES);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, last - 1) }, (_, i) => getFoods({ ...filters, page: i + 2 })),
+  );
+  return [first, ...rest].flatMap((page) => page.data);
 }
+
+/**
+ * Every add-on in the catalogue, not only those offered on a particular day or
+ * meal: the backend does not model that, nor a free/paid flag. See `./addons.ts`.
+ */
+export const getAllAddons = (): Promise<MenuItem[]> => getAllFoods({ addons_only: true });

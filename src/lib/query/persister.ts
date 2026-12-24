@@ -30,7 +30,7 @@ const STORAGE_KEY = 'ahaar.query-cache';
  * older persisted data — e.g. renaming a field the UI reads. Independent of the
  * app version so a contract change can be busted without shipping a release.
  */
-const CACHE_SCHEMA_VERSION = 'v1';
+const CACHE_SCHEMA_VERSION = 'v2';
 
 /**
  * Cache buster. Any change to this string throws away the whole persisted

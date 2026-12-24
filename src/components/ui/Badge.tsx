@@ -16,6 +16,7 @@ interface Props {
   label: string;
   variant?: BadgeVariant;
   className?: string;
+  testID?: string;
 }
 
 /**
@@ -47,9 +48,10 @@ const LABEL: Record<BadgeVariant, string> = {
   outline: 'text-text-secondary',
 };
 
-export function Badge({ label, variant = 'muted', className }: Props) {
+export function Badge({ label, variant = 'muted', className, testID }: Props) {
   return (
     <View
+      testID={testID}
       className={cn(
         'self-start rounded-xl px-2.5 py-1',
         CONTAINER[variant],

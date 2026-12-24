@@ -5,7 +5,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Button, Card } from '@/components/ui';
 import type { Plan } from '@/lib/api/types/catalog';
-import i18n from '@/lib/i18n';
+
 import { colors } from '@/lib/theme';
 import { cn, formatMoney } from '@/lib/utils';
 
@@ -30,21 +30,6 @@ interface Props {
   className?: string;
 }
 
-/**
- * Marketing label for a duration. Unknown lengths fall back to a day count —
- * durations are open-ended (7, 15, 25, 30…), not a fixed set, so this must
- * never render blank. Used by the duration filter chips.
- */
-export function durationLabel(days: number): string {
-  const known: Record<number, string> = {
-    7: 'catalog.duration.weekly',
-    14: 'catalog.duration.biWeekly',
-    15: 'catalog.duration.biWeekly',
-    30: 'catalog.duration.monthly',
-  };
-  // Called during render by components subscribed via `useTranslation`.
-  return known[days] ? i18n.t(known[days]) : i18n.t('catalog.duration.days', { count: days });
-}
 
 /**
  * Primary (brand #EA580C) for the recommended plan, secondary (#F97316) for the
@@ -111,11 +96,9 @@ function PlanCardComponent({
         <View className="overflow-hidden rounded-2xl bg-brand-50">
           <FoodImage
             uri={plan.image_url}
-            contentFit="contain"
             glyphSize="lg"
             testID={`plan-card-${plan.id}-photo`}
-            className="w-full"
-            style={{ aspectRatio: 16 / 10 }}
+            follow className="aspect-square w-full"
           />
 
           <View
@@ -155,7 +138,7 @@ function PlanCardComponent({
           </Text>
         ) : null}
 
-        <View className="mt-3.5 flex-row items-end justify-between gap-3">
+        <View className="mt-3.5 flex-row flex-wrap items-end justify-between gap-x-3">
           <Text className="text-2xl font-extrabold text-text-primary">{formatMoney(plan.price)}</Text>
           {savingsPercent && savingsPercent > 0 ? (
             <View className="mb-1 rounded-full bg-success-soft px-2.5 py-0.5">
