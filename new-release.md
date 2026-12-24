@@ -1,161 +1,164 @@
-# Ahaar customer app: Play Store update (1.0.1 → 1.0.2)
+# Ahaar customer app: Play Store update (1.0.2 → 1.1.0)
 
-Release guide for the third Play Store upload of `store.ahaar`. Written 2026-12-10 from the repo at commit `7e643ce` and the live EAS project state. First-launch material (listing copy, screenshots, policies) stays in `PLAY_STORE.md`; the 1.0.1 guide is in git history (`git show 4edfe1c:new-release.md`).
+Release guide for the next Play Store upload of `store.ahaar`. Written 2026-12-24 from the repo at commit `3ff0b24` and the EAS build list. First-launch material (listing copy, screenshots, policies) stays in `PLAY_STORE.md`; the 1.0.2 guide is in git history (`git show bd1dd91:new-release.md`).
 
 ## 1. Version numbers
 
-| | Previous release | This release |
+| | Previous build | This release |
 | --- | --- | --- |
-| `version` (versionName) | `1.0.1` | **`1.0.2`** |
-| `android.versionCode` | `5` | **`6`** |
+| `version` (versionName) | `1.0.2` | **`1.1.0`** |
+| `android.versionCode` | `6` | **`7`** |
+| Commit | `bd1dd91` (2026-12-10) | `3ff0b24` or later |
 
-**`version` = `1.0.2`. Already set in `app.json` (and `package.json` aligned to match).**
-The previous production build (versionCode 5, `1.0.1`) was cut on 2026-12-04 from commit `4ea1b68`. Everything since is JavaScript: card payments, saved cards, the payment-method picker and the service-area check. No native module or config plugin was added (`package.json`, `app.json`, `app.config.ts` unchanged between `4ea1b68` and `7e643ce`), so this is a patch release.
+**`version` = `1.1.0`. Not set yet:** `app.json` and `package.json` still say `1.0.2`. Change both before building.
 
-`runtimeVersion` uses the `appVersion` policy, so the new binary gets runtime `1.0.2`. Effect: OTA updates published after this release reach 1.0.2 installs only; 1.0.1 phones keep what they have until they update from Play. That is what we want, because the payment flow depends on new backend endpoints and should arrive with a reviewed store build.
+Why `1.1.0` and not `1.0.3`: customers get a new way to subscribe (Plan Builder), swaps work differently, and there is a card fee. Those are features, not fixes.
 
-If you would rather call it `1.1.0` because of the payment features, Play accepts that too. It is one edit to `app.json`. The recommendation is `1.0.2`.
+**`versionCode` = `7`. Do not write it anywhere; EAS assigns it.** The EAS counter reads 6 today. A failed production build can use up a number, so a retry may become 8. That is fine. Build the AAB before any `production-apk`, or the APK takes 7.
 
-**`versionCode` = `6`. Do not write it anywhere; EAS assigns it.**
-`eas.json` has `appVersionSource: "remote"` and `autoIncrement: true` on `production`. The EAS counter reads **5** today (`eas build:version:get -p android`), so the next production build becomes 6.
+`runtimeVersion` follows `version`, so OTA updates published after this release reach 1.1.0 installs only.
 
-- A failed production build still burns a number. If it errors and you retry, the upload will be 7. That is fine.
-- `production-apk` still inherits `autoIncrement: true` (see the 1.0.1 guide, section 2.3). Build the AAB first, or that APK takes 6.
+No native module, permission or config plugin changed since 1.0.2.
 
-## 2. Pre-build checklist
+## 2. What changed since 1.0.2
 
-### 2.1 Blockers
+128 files, all JS/TS, translations and tests, in two commits: `fcb6047` and `3ff0b24`.
 
-- [ ] **Dhaka service area.** Commit `7e643ce` added `SERVICE_CITIES` in `src/lib/location/countries.ts` with **Dhaka `enabled: true`**, marked "for development and testing". In this build, a customer with a pin in Dhaka can pass the app's area check. Decide before building: set Dhaka to `enabled: false` (and match `config/service_area.php` on the backend), or keep it on deliberately.
-- [ ] **Moyasar live keys on the backend.** The app only opens the hosted page the API returns. Confirm the production API uses the **live** publishable and secret keys and the live webhook URL, not sandbox.
-- [ ] **Return link on production.** The card page must redirect to `ahaarapp://payment-result`. Check that the production backend's success/back URLs point there and not at a tunnel URL from testing.
-- [ ] Backend deployed with everything this build calls: `POST /payments/{id}/pay-link`, saved-card endpoints (list, set default, remove, pay), placement that returns the checkout URL for card, renewal with an explicit gateway.
+### New
 
-### 2.2 Version
+| Area | Change |
+| --- | --- |
+| Plan Builder | Four questions (foods to avoid, meals, days, type), then matching ready-made plans or "build your own" |
+| Own schedule | Customers choose their dates and a meal box for every meal. The choices repeat after 7 days. An unfinished plan is kept and can be continued |
+| Food allergies | Foods to avoid are saved in the profile. Meal boxes that contain them, or whose ingredients are not confirmed, are left out of the builder |
+| Address per meal | For example lunch to the office and dinner at home. Can also be changed later, from the next meal not yet being prepared |
+| Search | In the menu, meal boxes and plans |
+| Coming soon | Meal boxes that are not on sale yet are shown with a label |
+| Plans paid in cash | Shows "Waiting for confirmation", then the amount to have ready for the driver |
 
-- [x] `app.json` → `expo.version` is `1.0.2`
-- [ ] `eas build:version:get -p android` prints `5`
+### Changed
 
-### 2.3 Code
+| Area | Before | Now |
+| --- | --- | --- |
+| Meal swap | One dish for another, in the same week | The whole meal with another day. Once per meal |
+| Card payment | No extra cost | 1 SAR card processing fee, shown before paying. Never on cash |
+| Pictures | Cropped to a fixed frame | Shown in full |
+| Address form | | Reworked; the map pin decides whether we deliver there |
+| Menu order | | Categories follow the order set by the server |
 
-- [ ] Working tree clean and pushed; build from `main` at the commit you tested
-- [ ] `pnpm verify` passes (typecheck, lint, tests, expo-doctor)
-- [ ] `docs/ANDROID_CARD_TEST_CHECKLIST.md` run end to end in sandbox, all rows passing
-- [ ] Old-app compatibility: a 1.0.1 install can still browse and order against the live API (it sends no explicit payment gateway on some paths)
+### Removed
 
-### 2.4 Unchanged since 1.0.1
+- Swapping a single dish.
+- The old "Meals included" list on plans, replaced by the plan's own menu.
 
-EAS env vars, Maps key SHA-1s, Google Sign-In client and `google-services.json` need no changes. If `EXPO_PUBLIC_SENTRY_DSN` is still unset in the `production` environment, this release again ships without crash reporting, and that matters more now that payments are involved. Set it if you can:
+## 3. Before you build
 
-```bash
-eas env:create --environment production --name EXPO_PUBLIC_SENTRY_DSN --value "https://...ingest.sentry.io/..." --visibility plaintext
-```
+### 3.1 Blockers
 
-## 3. Build
+- [ ] **Privacy policy page is down.** `https://www.ahaar.store/en/privacy` answers 402 because the website is paused on Vercel until 2027-01-22. Google Play needs a working privacy policy link, and the app links to the website's policies. Get the website back first, or host the policy at another public address and update the link in Play Console.
+- [ ] **No meal boxes on live.** The live API returns no meal boxes on sale, so "build your own" may have nothing to offer. Create active boxes for breakfast, lunch and dinner.
+- [ ] **Food tags on live.** Staff must confirm the ingredients of each dish. Until then its boxes are hidden from customers who avoid any food.
+- [ ] **Dhaka service area.** Dhaka is still `enabled: true` in `src/lib/location/countries.ts`, marked for testing. Turn it off here and in the backend's `config/service_area.php`, or keep it on purpose.
+- [ ] **Moyasar live keys** and the return link `ahaarapp://payment-result` confirmed on the production backend.
+
+### 3.2 Check
+
+- [ ] **"7 Days Plan" and "30 Days Plan"** on live have no menu and cannot be bought. Add menus or switch them off.
+- [ ] **Luxury** has no price, so it shows as "Coming soon". Set a price if it should be on sale.
+- [ ] **Cash plans:** release the matching rider app before accepting cash plans on live, so drivers can collect the money.
+- [x] Live backend has the endpoints and database changes this app needs (updated 2026-12-24).
+
+### 3.3 Code
+
+- [ ] Set `version` to `1.1.0` in `app.json` and `package.json`
+- [ ] Fix the type error in `__tests__/cardFeeAndMenuOrder.test.ts`. It does not affect the app, but `pnpm verify` stops on it
+- [ ] `pnpm verify` passes (617 tests passed on 2026-12-24)
+- [ ] Working tree clean and pushed; build from `main`
+
+The production build always uses `https://api.ahaar.store/api/v1` from `eas.json`. The test address in `.env.local` is for local work only.
+
+## 4. Build
 
 ```bash
 cd ahaar-app
+eas build:version:get -p android      # expect 6
 eas build --platform android --profile production
 ```
 
-Check the build log: production environment loaded, version `1.0.2`, versionCode `6`, artifact `.aab`.
+Check the result: version `1.1.0`, versionCode `7`, artifact `.aab`.
 
 ### Smoke test (Internal testing, installed from Play)
 
-- [ ] **New card**: order a menu item → Card → Use a new card → pay with a **real low-value card** → back in the app, order shows paid. Refund it afterwards from Moyasar.
-- [ ] **Save card**: repeat with "Save this card" on → card appears in the picker with brand, last four and expiry
-- [ ] **Saved card**: pay with the saved card (CVC if asked, 3-D Secure in the in-app browser)
-- [ ] **Close the sheet after paying** without returning: the app still shows the order as paid (server check after close)
-- [ ] **Declined card**: the result screen offers Pay now and Pay another way; Pay another way moves the lines back to the basket
-- [ ] **Cash** and **bKash/Nagad** orders still go through; checkout refuses to submit with no method chosen
-- [ ] **Plan renewal** by card and by cash
-- [ ] Address pin outside the service area shows the new "We deliver only in …" message
-- [ ] Update over an installed 1.0.1: session, saved addresses and basket survive
+- [ ] Answer the four questions with one food to avoid: no box containing it is offered
+- [ ] Build an own plan: pick dates, choose boxes, close the app halfway, reopen and continue
+- [ ] Buy a ready-made plan by card: 1 SAR fee shown before paying and charged once
+- [ ] Buy a plan in cash: "Waiting for confirmation", then the amount to pay after staff accept it
+- [ ] Give lunch and dinner different addresses
+- [ ] Swap a meal with another day; a second swap of the same meal is refused
+- [ ] Pause a day and resume it
+- [ ] Order from the menu by card, saved card and cash
+- [ ] Search in the menu, meal boxes and plans
+- [ ] Repeat the main screens in Arabic (right to left) and Bangla
+- [ ] Update over an installed older version: session, addresses and basket survive
 
-## 4. Play Console upload
+## 5. Play Console
 
-Same steps as 1.0.1:
-
-1. Internal testing → Create new release → upload the `.aab` (Console shows `6 (1.0.2)`) → paste the notes from section 6 → roll out.
+1. Internal testing → Create new release → upload the `.aab` (`7 (1.1.0)`) → paste the notes from section 6 → roll out.
 2. Run the smoke test.
-3. Production → Create new release → Add from library → `6 (1.0.2)` → notes → **staged rollout 20%**.
-4. Raise to 100% after 24–48 h of clean vitals and no payment complaints.
+3. Production → Create new release → Add from library → **staged rollout 20%**.
+4. Raise to 100% after 24–48 hours without crashes or payment complaints.
 
-Or `eas submit --platform android --profile production --latest` (lands as a draft on the internal track).
+**Customers on older versions can no longer swap meals** until they update, because the server only accepts whole-meal swaps now. Do not leave the rollout at 20% for long.
 
-## 5. Play Console declarations
+### Declarations
 
-### 5.1 Permissions
-
-No change from 1.0.1. `expo-image-picker` (support photos) uses the system photo picker; `READ_MEDIA_*`, `READ_EXTERNAL_STORAGE` and `CAMERA` stay in `blockedPermissions`. After upload, confirm in **App bundle explorer → Permissions** that none of them appears.
-
-### 5.2 Data safety (App content → Data safety)
-
-| Data type | Change | Answer |
-| --- | --- | --- |
-| **Financial info → User payment info** | **new** | Collected: Yes. Saved cards are shown by brand, last four and expiry; a CVC typed for a saved card is passed to the payment provider and not stored. Full card numbers are entered on Moyasar's hosted page, not in the app. Purpose: App functionality. Not shared (Moyasar is a service provider). Optional (cash and bKash/Nagad remain). |
-| **Financial info → Purchase history** | check | Orders and payment status were already shown; make sure it is declared. |
-| **Photos** | check | Support requests can attach photos from the library (added in build 5). If the 1.0.1 form did not list it: Collected: Yes, App functionality, Optional, not shared. |
-
-- [ ] Privacy policy (`https://www.ahaar.store/en/privacy`) mentions card payments through Moyasar and saved cards.
-
-### 5.3 Other
-
-- [ ] **Financial features declaration** (App content → Financial features): answer that the app takes payments for its own goods through a third-party processor; it is not a payment, lending or wallet app.
-- [ ] Reviewer account: verified email, name, phone and a saved address inside the service area, so review can reach checkout. Reviewers can test with cash; say so in the App access notes.
-- [ ] Store listing: if it lists payment options, add card payment.
+- [ ] **Data safety, new check:** the app sends the foods a customer avoids, including allergies, to the server. Check whether to declare it under **Health info** (Collected, App functionality, Optional, not shared).
+- [ ] **Data safety, payment info:** saved cards were new in 1.0.2. Make sure they are declared: brand, last four digits and expiry are shown; full card numbers are entered on Moyasar's page.
+- [ ] Permissions: no change.
+- [ ] Store listing: mention building your own plan, and replace screenshots of the old plan and swap screens.
+- [ ] Reviewer account: verified email, name, phone and an address inside the service area.
 
 ## 6. "What's new" release notes
 
-Play limit: 500 characters per language. Both blocks are under it. The support and renewal lines are included because they were in build 5 but missing from the 1.0.1 notes.
+Play limit: 500 characters per language.
 
 `en-US`
 
 ```
-What's new in 1.0.2
+What's new in 1.1.0
 
-• Pay by card on a secure Moyasar payment page
-• Save your card for faster checkout, set a default or remove it any time
-• Choose how to pay before you order: card, cash or bKash/Nagad
-• Clear payment status, and switch to another method if a card is declined
-• Renew or restart your meal plan in the app
-• Contact support from the app and attach photos
-• More accurate delivery-area check for your address
+• Build your own meal plan: choose your meals, days and meal boxes
+• Tell us which foods you avoid and we leave them out
+• Send each meal to a different address
+• Swap a whole meal with another day
+• Pay for a plan in cash
+• Search the menu, meal boxes and plans
+• See food pictures in full
+
+Card payments now include a 1 SAR processing fee, shown before you pay.
 ```
 
 `ar`
 
 ```
-الجديد في الإصدار 1.0.2
+الجديد في الإصدار 1.1.0
 
-• ادفع بالبطاقة عبر صفحة دفع آمنة من Moyasar
-• احفظ بطاقتك لدفع أسرع، واختر البطاقة الافتراضية أو احذفها متى شئت
-• اختر طريقة الدفع قبل الطلب: بطاقة أو نقدًا أو bKash/Nagad
-• حالة دفع واضحة، وإمكانية التبديل إلى طريقة أخرى إذا رُفضت البطاقة
-• جدّد اشتراكك في الوجبات أو أعد تشغيله من التطبيق
-• تواصل مع الدعم من التطبيق وأرفق الصور
-• تحقق أدق من منطقة التوصيل لعنوانك
+• كوّن اشتراكك بنفسك: اختر الوجبات والأيام وصناديق الوجبات
+• أخبرنا بالأطعمة التي تتجنبها ولن نضيفها
+• أرسل كل وجبة إلى عنوان مختلف
+• بدّل وجبة كاملة مع يوم آخر
+• ادفع قيمة الاشتراك نقدًا
+• ابحث في القائمة وصناديق الوجبات والاشتراكات
+• شاهد صور الأطباق كاملة
+
+تشمل مدفوعات البطاقة الآن رسوم معالجة قدرها 1 ريال، وتظهر قبل الدفع.
 ```
 
-Have a native Arabic speaker read the `ar` block once before publishing.
+Have a native Arabic speaker read the `ar` block before publishing.
 
-### What changed since build 5 (source for the notes)
-
-Build 5 was cut from `4ea1b68` (2026-12-04). Since then: 62 files changed, all JS/TS, translations and tests.
-
-| Area | Change | Commits |
-| --- | --- | --- |
-| Payment flow | Result screen for every outcome, declined-card retry, Pay another way (cancels the unpaid card order and returns lines to the basket), method picker, order and plan payment screens | `835f417` |
-| Card page | Hosted card page opened through a 15-minute pay-link ticket | `965a565` |
-| Card first | Card purchases go to Moyasar before any order exists, for menu, meal boxes, plans, extras, guests and renewals | `c821adc` |
-| Saved cards | Picker with brand, last four, expiry, default, remove, CVC, save box | `dc47509` |
-| Explicit method | Order, plan purchase and renewal refuse to submit without a chosen method | `47cd7de` |
-| Sheet closed | Server check when the card sheet closes without a return; service area by city pin (Jeddah, Dhaka) | `7e643ce` |
-
-Already in build 5 (`4ea1b68`) and now also mentioned in the notes: support screens with photos (`4edfe1c`), bKash/Nagad for extras and guests (`b9f670e`, `82fd440`), plan renewal (`4ea1b68`).
+If 1.0.2 was never published on Play, add its main points too: pay by card, saved cards, support from the app.
 
 ## 7. After release
 
-- [ ] Watch Android vitals for 48 h (crash rate under 1.09%, ANR under 0.47%) and the Moyasar dashboard for failed or unreconciled payments.
-- [ ] OTA updates now target runtime `1.0.2`; 1.0.1 installs no longer receive them.
-- [ ] Tag the release commit: `git tag v1.0.2-6` (and, if not done, `git tag v1.0.1-5 4ea1b68`).
+- [ ] Watch Android vitals for 48 hours, and the Moyasar dashboard for failed payments.
+- [ ] Tag the commit you built: `git tag v1.1.0-7` (and, if not done, `git tag v1.0.2-6 bd1dd91`).
