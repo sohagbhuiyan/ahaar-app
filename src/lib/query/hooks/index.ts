@@ -76,6 +76,8 @@ export {
   useCreateGuestOrder,
   useCreateInstantOrder,
   useCancelOrder,
+  useExtraOptions,
+  useOrderQuote,
 } from './useOrders';
 export {
   useProfile,

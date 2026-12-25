@@ -232,4 +232,38 @@ describe('subscription checkout', () => {
     expect(await screen.findByTestId('checkout-incomplete')).toBeTruthy();
     expect(screen.getByTestId('checkout-submit').props.accessibilityState.disabled).toBe(true);
   });
+
+  const bill = (card_fee: number, total: number) => ({
+    subtotal: 39, delivery_fee: 6, card_fee, vat_rate: 15, vat_included: true, vat_amount: 5.87, vat_added: 0, total,
+  });
+
+  it('prices for the chosen address and expects the total of the chosen method', async () => {
+    mockSignedIn = true;
+    mockQuote.mockResolvedValue({ ...quote(39), pricing: { standard: bill(0, 45), card: bill(1, 46) } });
+    mockCreate.mockResolvedValue({ kind: 'checkout', checkoutUrl: 'https://pay.test/4' });
+    mockOpenCheckout.mockResolvedValue(null);
+    await render(ui());
+    await ready();
+    expect(mockQuote).toHaveBeenLastCalledWith(expect.objectContaining({ address_id: 7 }));
+    expect(screen.getByTestId('checkout-delivery')).toHaveTextContent(/6/);
+    expect(screen.getByTestId('checkout-total')).toHaveTextContent(/46/);
+    await tap('checkout-submit');
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ expected_total: 46 });
+
+    await tap('pay-method-cash');
+    expect(screen.getByTestId('checkout-total')).toHaveTextContent(/45/);
+    await tap('checkout-submit');
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
+    expect(mockCreate.mock.calls[1][0]).toMatchObject({ expected_total: 45, gateway: 'cash' });
+  });
+
+  it('does not sell a plan where we do not deliver', async () => {
+    mockSignedIn = true;
+    mockQuote.mockResolvedValue({ ...quote(39), pricing: null });
+    await render(ui());
+    expect(await screen.findByTestId('checkout-unavailable')).toBeTruthy();
+    expect(screen.getByTestId('checkout-submit').props.accessibilityState.disabled).toBe(true);
+  });
+
 });

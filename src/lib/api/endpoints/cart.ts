@@ -9,6 +9,8 @@
  */
 import { apiClient, unwrap } from '../client';
 import { parsePlacement, type Placement } from '../placement';
+import { pricingField } from '../pricing';
+import type { Pricing } from '../types/pricing';
 import type { ApiEnvelope } from '../types/common';
 
 type Raw = Record<string, unknown>;
@@ -39,6 +41,12 @@ export interface ServerCart {
   card_fee?: number;
   /** total + card_fee: what a card payment charges. */
   card_total?: number;
+  /** The full breakdown of each way to pay; null where we do not deliver. */
+  pricing?: Pricing | null;
+  /** We do not deliver to the address this was priced for. */
+  delivery_unavailable?: boolean;
+  /** Set by the app: the `address_id` this was priced for (null = the server's default). */
+  priced_for?: number | null;
   has_unavailable: boolean;
   /** COD is the only payment; a rider carries at most this. null = no ceiling. */
   cash_limit: number | null;
@@ -89,6 +97,8 @@ export function normalizeCart(raw: Raw | undefined | null): ServerCart {
     delivery_fee: num(raw?.delivery_fee),
     total: num(raw?.total),
     ...(raw?.card_fee != null ? { card_fee: num(raw.card_fee), card_total: num(raw.card_total) } : {}),
+    ...pricingField(raw ?? {}),
+    delivery_unavailable: Boolean(raw?.delivery_unavailable),
     has_unavailable: Boolean(raw?.has_unavailable),
     cash_limit: raw?.cash_limit != null ? num(raw.cash_limit) : null,
     exceeds_cash_limit: Boolean(raw?.exceeds_cash_limit),
@@ -96,21 +106,25 @@ export function normalizeCart(raw: Raw | undefined | null): ServerCart {
   };
 }
 
+/** `?address_id=`: price delivery for that address. */
+const priceFor = (addressId: number | undefined) =>
+  addressId === undefined ? undefined : { params: { address_id: addressId } };
+
 /** GET /cart — the account cart as the server has it (maybe edited on the website). */
-export async function getCart(): Promise<ServerCart> {
-  const { data } = await apiClient.get<ApiEnvelope<Raw>>('/cart');
+export async function getCart(addressId?: number): Promise<ServerCart> {
+  const { data } = await apiClient.get<ApiEnvelope<Raw>>('/cart', priceFor(addressId));
   return normalizeCart(unwrap(data));
 }
 
 /** PUT /cart — make the server cart exactly this basket; returns it priced. */
-export async function replaceCart(body: CartLinesBody): Promise<ServerCart> {
-  const { data } = await apiClient.put<ApiEnvelope<Raw>>('/cart', body);
+export async function replaceCart(body: CartLinesBody, addressId?: number): Promise<ServerCart> {
+  const { data } = await apiClient.put<ApiEnvelope<Raw>>('/cart', body, priceFor(addressId));
   return normalizeCart(unwrap(data));
 }
 
 /** POST /cart/merge — fold the device basket into the account cart (sign-in). */
-export async function mergeCart(body: CartLinesBody): Promise<ServerCart> {
-  const { data } = await apiClient.post<ApiEnvelope<Raw>>('/cart/merge', body);
+export async function mergeCart(body: CartLinesBody, addressId?: number): Promise<ServerCart> {
+  const { data } = await apiClient.post<ApiEnvelope<Raw>>('/cart/merge', body, priceFor(addressId));
   return normalizeCart(unwrap(data));
 }
 

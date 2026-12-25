@@ -16,6 +16,8 @@
 import { apiClient, unwrap } from '../client';
 import { normalizeOrder, normalizePaginated } from '../normalize';
 import { parsePlacement, type Placement } from '../placement';
+import { normalizePricing } from '../pricing';
+import type { Pricing } from '../types/pricing';
 import type { ApiEnvelope, Paginated } from '../types/common';
 import type {
   CreateExtraOrderPayload,
@@ -52,6 +54,16 @@ export async function getOrders(
 export async function getOrder(id: number | string): Promise<Order> {
   const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/orders/${id}`);
   return normalizeOrder(unwrap(data));
+}
+
+/** POST /orders/quote — what these lines would cost. A read: nothing is ordered. */
+export async function quoteOrder(
+  payload: Pick<CreateExtraOrderPayload, 'daily_delivery_id' | 'items' | 'packages'>,
+): Promise<Pricing> {
+  const { data } = await apiClient.post<ApiEnvelope<Raw> | Raw>('/orders/quote', payload);
+  const pricing = normalizePricing(unwrap(data as ApiEnvelope<Raw>));
+  if (!pricing) throw new Error('The quote came back without a price');
+  return pricing;
 }
 
 /**

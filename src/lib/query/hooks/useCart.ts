@@ -74,6 +74,16 @@ let pushTimer: ReturnType<typeof setTimeout> | null = null;
 
 const signedIn = () => !!useAuthStore.getState().token;
 
+/** The address the checkout is showing, so delivery is priced for it. */
+let cartAddress: number | null = null;
+
+/** Run a cart call priced for that address, and remember which it was. */
+async function priced(call: (addressId?: number) => Promise<ServerCart>): Promise<ServerCart> {
+  const address = cartAddress;
+  const cart = await (address === null ? call() : call(address));
+  return { ...cart, priced_for: address };
+}
+
 function adopt(queryClient: QueryClient, cart: ServerCart) {
   useInstantOrderStore.getState().adoptServerCart(cart);
   queryClient.setQueryData(CART_KEY, cart);
@@ -85,7 +95,7 @@ async function push(queryClient: QueryClient): Promise<void> {
   const body = bodyOf(useInstantOrderStore.getState());
   const sig = signatureOf(body);
   const gen = ++generation;
-  const cart = await api.cart.replaceCart(body);
+  const cart = await priced((...a) => api.cart.replaceCart(body, ...a));
   if (gen !== generation) return;
   // Edited again while this was in flight: the push already scheduled for
   // that edit carries the newer basket. Adopting this answer would undo it.
@@ -97,7 +107,7 @@ async function push(queryClient: QueryClient): Promise<void> {
 async function pull(queryClient: QueryClient): Promise<void> {
   if (!signedIn()) return;
   const gen = ++generation;
-  const cart = await api.cart.getCart();
+  const cart = await priced((...a) => api.cart.getCart(...a));
   if (gen !== generation) return;
   // The customer edited the basket meanwhile: theirs is the newer cart.
   if (useInstantOrderStore.getState().dirty) return push(queryClient);
@@ -155,8 +165,8 @@ export function useCartSync() {
       // signed out to what the account already holds (e.g. from the website).
       // Only here — re-merging on every launch would double the basket.
       const gen = ++generation;
-      api.cart
-        .mergeCart(bodyOf(useInstantOrderStore.getState()))
+      const body = bodyOf(useInstantOrderStore.getState());
+      priced((...a) => api.cart.mergeCart(body, ...a))
         .then((cart) => {
           if (gen === generation) adopt(queryClient, cart);
         })
@@ -200,7 +210,7 @@ export const useCartSyncOnSignIn = useCartSync;
  * the two differ (a push is pending, or the first sync hasn't answered).
  * `isFetching` stays true until they agree, so a submit can wait on it.
  */
-export function useCartPricing(enabled: boolean) {
+export function useCartPricing(enabled: boolean, addressId?: number | null) {
   const queryClient = useQueryClient();
   const sig = signatureOf(useBasketBody());
   const dirty = useInstantOrderStore((s) => s.dirty);
@@ -208,14 +218,24 @@ export function useCartPricing(enabled: boolean) {
   const query = useQuery({
     queryKey: CART_KEY,
     queryFn: async () => {
+      if (addressId !== undefined) cartAddress = addressId;
       await syncCart(queryClient);
-      return queryClient.getQueryData<ServerCart>(CART_KEY) ?? (await api.cart.getCart());
+      return queryClient.getQueryData<ServerCart>(CART_KEY) ?? (await priced((...a) => api.cart.getCart(...a)));
     },
     enabled: enabled && sig !== '',
     staleTime: 15_000,
   });
 
-  const inSync = !!query.data && !dirty && signatureOfCart(query.data) === sig;
+  // Also for a later debounced push.
+  useEffect(() => {
+    if (addressId !== undefined) cartAddress = addressId;
+  }, [addressId]);
+
+  const inSync =
+    !!query.data &&
+    !dirty &&
+    signatureOfCart(query.data) === sig &&
+    (addressId === undefined || (query.data.priced_for ?? null) === addressId);
 
   // Out of step with nothing on its way (e.g. the push failed offline): try again.
   // Not after an error: React Query's own retries ran, and looping here would
@@ -223,7 +243,7 @@ export function useCartPricing(enabled: boolean) {
   const { isFetching, isError, refetch } = query;
   useEffect(() => {
     if (enabled && sig !== '' && !inSync && !isFetching && !isError && !pushTimer) void refetch();
-  }, [enabled, sig, inSync, isFetching, isError, refetch]);
+  }, [enabled, sig, addressId, inSync, isFetching, isError, refetch]);
 
   return {
     data: inSync ? query.data : undefined,

@@ -68,7 +68,8 @@
     "overCap": "Cash is only available on orders up to {{amount}}. This order will be paid by card.",
     "cardHint": "Leave this unticked to pay securely by card now.",
     "exactChange": "Please have the exact amount ready — riders may not carry change.",
-    "planBooked": "Your plan is booked. We will confirm it shortly; pay in cash at the first delivery."
+    "planBooked": "Your plan is booked. We will confirm it shortly; pay in cash at the first delivery.",
+    "payExtra": "Pay {{amount}} in cash to the driver with your meal."
   },
   "addons": {
     "included": "Included",
@@ -84,7 +85,7 @@
   },
   "extras": {
     "title": "Order something extra",
-    "description": "Added to this meal and charged separately — extras don't use up your plan.",
+    "description": "Added to a plan meal and charged separately — extras don't use up your plan.",
     "added": "Extras added to your meal",
     "addedCash": "Extras added · pay cash on delivery",
     "failed": "Those extras could not be added",
@@ -94,7 +95,34 @@
     "emptyTitle": "No extras available",
     "emptyBody": "The kitchen isn't offering add-ons right now.",
     "packages": "Meal Boxes",
-    "singleItems": "Single items"
+    "singleItems": "Single items",
+    "addFood": "Add extra food",
+    "addFoodHint": "Add-ons and anything from the menu. It goes into this same order.",
+    "search": "Search dishes",
+    "addons": "Add-ons",
+    "fullMenu": "Full menu",
+    "showMore": "Show more",
+    "noMatches": "No dishes match your search.",
+    "pickDay": "Day",
+    "pickMeal": "Meal",
+    "onThisMeal": "Already added to this meal",
+    "onMeal": "Extras · {{meal}}",
+    "addedTotal": "Added now: {{amount}}",
+    "done": "Done",
+    "cancel": "Cancel extras",
+    "cancelBody": "These extras will not be delivered. Anything already paid is refunded by our team.",
+    "noMealsTitle": "No meals open for extras",
+    "noMealsBody": "Extra food can be added to upcoming meals of an active plan, before their cutoff.",
+    "state": {
+      "paid": "Paid",
+      "cash_due": "Pay cash",
+      "cash_collected": "Cash paid",
+      "awaiting_transfer": "Awaiting bKash / Nagad",
+      "awaiting_payment": "Awaiting payment",
+      "unpaid": "Unpaid",
+      "refund_due": "Refund due",
+      "refunded": "Refunded"
+    }
   },
   "guest": {
     "title": "Eating with someone?",
@@ -135,7 +163,9 @@
     "keep": "Keep it",
     "deliveryFee": "Delivery",
     "notes": "Note",
-    "paymentFee": "Card processing fee"
+    "paymentFee": "Card processing fee",
+    "taxNoteCash": "Pay the rider in cash when your order arrives.",
+    "taxNoteCard": "The final amount is confirmed by the server when the order is created."
   },
   "payments": {
     "title": "Payments",
@@ -232,7 +262,7 @@
     "open": "Open WhatsApp",
     "expires": "Not paid by {{time}}? The order is cancelled automatically.",
     "noWhatsApp": "No WhatsApp on this phone? Message the number above from another phone and mention the order number. Long-press to copy.",
-    "hintExtras": "We'll open WhatsApp to arrange payment with our team. They're added to your meal once we receive it; unpaid ones are cancelled at the kitchen cutoff.",
+    "hintExtras": "We'll open WhatsApp to arrange payment with our team. They're added to your meal once we receive it, so pay before the kitchen cutoff.",
     "extrasPlaced": "Extras reserved — pay on WhatsApp to add them to your meal",
     "guestPlaced": "Guest portions reserved — pay on WhatsApp to add them to your meal",
     "placeNoAmount": "Place order · pay on WhatsApp"
@@ -283,5 +313,13 @@
     "switchCartFailed": "This order was cancelled, but its items could not be loaded into your basket. Please order again from the menu.",
     "switchSomeSkipped": "{{count}} item(s) from this order could not be carried over.",
     "switchDone": "Order cancelled. Choose how to pay."
+  },
+  "pricing": {
+    "delivery": "Delivery charge",
+    "vatIncluded": "Includes VAT ({{rate}}%)",
+    "vat": "VAT ({{rate}}%)",
+    "later": "Delivery, card fee and VAT are calculated at checkout.",
+    "unavailable": "We don't deliver to this address yet. Choose another address.",
+    "working": "Working out the price…"
   }
 }

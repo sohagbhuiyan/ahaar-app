@@ -180,8 +180,8 @@ describe('paymentOptions', () => {
     expect(methodsOf(optionsFor('subscription'))).toEqual(['card', 'cash', 'manual']);
   });
 
-  it('never offers cash for an extra or a guest order', () => {
-    expect(methodsOf(optionsFor('extra'))).not.toContain('cash');
+  it('offers cash for extra food but never for a guest order', () => {
+    expect(methodsOf(optionsFor('extra'))).toContain('cash');
     expect(methodsOf(optionsFor('guest'))).not.toContain('cash');
   });
 
@@ -278,8 +278,8 @@ describe('checkoutGateway', () => {
     expect(checkoutGateway('manual', 'order')).toBe('manual');
   });
 
-  it('never sends cash for an extra or a guest order', () => {
-    expect(() => checkoutGateway('cash', 'extra')).toThrow();
+  it('sends cash for extra food but never for a guest order', () => {
+    expect(checkoutGateway('cash', 'extra')).toBe('cash');
     expect(() => checkoutGateway('cash', 'guest')).toThrow();
   });
 

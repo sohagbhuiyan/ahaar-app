@@ -152,7 +152,10 @@ export interface Order {
   /** The customer's note for the kitchen / rider, if any. */
   notes: string | null;
   tax_amount: number;
-  /** Prices are stored tax-inclusive; `tax_amount` is the extracted VAT. */
+  /** VAT percentage; null on older orders. */
+  tax_rate?: number | null;
+  /** False: `tax_amount` was added on top of the prices. */
+  tax_included?: boolean;
   total_amount: number;
   currency: string;
   status: OrderStatus;

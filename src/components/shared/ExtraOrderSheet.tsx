@@ -11,41 +11,49 @@ import {
   EmptyState,
   InlineError,
   Sheet,
-  SkeletonText,
   Stepper,
 } from '@/components/ui';
 import { isApiError } from '@/lib/api/types/common';
 import { uuidV4 } from '@/lib/id';
 import type { Order } from '@/lib/api/types/order';
+import { breakdownFor } from '@/lib/api/pricing';
 import {
-  chargedTotal,
+  effectiveMethod,
+  isCashAllowedForAmount,
   MANUAL_GATEWAY,
   MOYASAR_GATEWAY,
-  orderPaymentFee,
   openWhatsApp,
+  paymentOptions,
   paymentResultHref,
+  submitGateway,
+  type PayMethod,
 } from '@/lib/payments';
 import {
-  useAddonCatalogue,
   useCreateExtraOrder,
   useCreateGuestOrder,
+  useExtraOptions,
+  useMenu,
   useOpenCheckout,
+  useOrderQuote,
   usePackagesOnSale,
   usePaymentMethods,
+  useProfile,
 } from '@/lib/query/hooks';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn, formatMoney, formatShortDate } from '@/lib/utils';
 
 import { FoodImage } from './FoodImage';
+import { FoodPicker } from './FoodPicker';
+import { FilterChips } from './ListFilters';
+import { MealExtras } from './MealExtras';
+import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { PriceBreakdown } from './PriceBreakdown';
 
 type Pay = 'card' | 'manual';
 
 /**
- * Card (the API's default) or bKash / Nagad over WhatsApp. bKash is offered
- * only while the server says so (`/payment-methods`).
- *
- * No cash on delivery here: extras and guest portions ride on the plan's
- * car-route plate, and car stops never ask the rider to collect money, so it
- * would go out unpaid. The API refuses `cash` for both.
+ * Guest portions: card (the API's default) or bKash / Nagad over WhatsApp, the
+ * latter only while the server says so (`/payment-methods`). No cash on
+ * delivery for guest portions.
  */
 function usePaymentChoice() {
   const { data: methods } = usePaymentMethods();
@@ -56,8 +64,6 @@ function usePaymentChoice() {
   return {
     manualOffered,
     manualLabel,
-    /** The flat card processing fee the server adds once to an order paid by card. */
-    cardFee: orderPaymentFee('card', null, methods?.moyasar?.order_fee),
     /** What was ticked, with bKash dropped if it has since been switched off. */
     pay: pay === 'manual' && !manualOffered ? 'card' : pay,
     chooseManual: (next: boolean) => setPay(next ? 'manual' : 'card'),
@@ -101,71 +107,61 @@ function useAttemptKey(prefix: string) {
 interface ExtraProps {
   open: boolean;
   onClose: () => void;
-  deliveryId: number;
-  /** False once the day's cutoff has passed — the API refuses either order. */
-  beforeCutoff: boolean;
+  subscriptionId: number;
+  /** The meal it was opened from; without one, the next open meal. */
+  deliveryId?: number;
+  /** For that meal, until the server's list of open meals has answered. */
+  beforeCutoff?: boolean;
   /** Fires with the created order, for navigating to it. */
   onPlaced?: (order: Order) => void;
 }
 
 /**
- * Add paid extras to a meal that is already scheduled.
+ * Add paid extra food to a meal of an active plan.
  *
- * `POST /orders/extra` attaches lines to an existing `DailyDelivery`, which is
- * why this is a sheet over the meal rather than a screen of its own: the date,
- * slot and address are all the delivery's already, and the only decision left
- * is what to add.
+ * The day and meal come from `GET /subscriptions/{id}/extra-options` (only
+ * meals still before cutoff), the food is any dish (add-ons first) or a meal
+ * box, and the price is the server's quote for exactly what is picked. Card,
+ * cash (the driver collects it with the meal) or bKash / Nagad, as enabled.
  *
- * Two kinds of line go in the same basket. **Packages** are bundles at a flat
- * price — "Rice + Egg + Dal, 50 SAR" — charged once and only exploded into
- * their component dishes on the delivery the kitchen packs. **Single items**
- * are the `addons_only` catalogue: the endpoint would accept any menu item, but
- * offering the whole menu here would blur the line with the instant-order flow,
- * which is where a customer goes to buy a full meal outside their plan.
- *
- * Neither counts against the subscription's weekly entitlement — extras are
+ * Extras don't count against the subscription's weekly entitlement — they are
  * paid separately, which the copy says out loud so nobody assumes otherwise.
  */
 export function ExtraOrderSheet({
   open,
   onClose,
+  subscriptionId,
   deliveryId,
-  beforeCutoff,
+  beforeCutoff = true,
   onPlaced,
 }: ExtraProps) {
   const { t } = useTranslation();
-  const { data: addons, isLoading } = useAddonCatalogue();
+  const optionsQuery = useExtraOptions(subscriptionId, open);
+  const { data: menu } = useMenu();
   const { data: packages, isLoading: packagesLoading } = usePackagesOnSale();
   const createExtra = useCreateExtraOrder();
+
+  const meals = optionsQuery.data?.deliveries ?? [];
+  /** The meal the customer tapped, if they changed it. */
+  const [chosenId, setChosenId] = useState<number | null>(null);
+  const targetId = chosenId ?? deliveryId ?? meals[0]?.delivery_id;
+  const meal = meals.find((m) => m.delivery_id === targetId);
+  // The list holds only meals before cutoff; until it answers, trust the caller.
+  const canOrder = optionsQuery.data ? !!meal : beforeCutoff && targetId !== undefined;
+  const dates = [...new Set(meals.map((m) => m.date))];
+  const selectedDate = meal?.date;
 
   /** menu_item_id → quantity. Only non-zero entries are sent. */
   const [picked, setPicked] = useState<Record<number, number>>({});
   /** package_id → quantity. */
   const [bundles, setBundles] = useState<Record<number, number>>({});
-  /** Card is the default; bKash / Nagad is a deliberate choice. */
-  const payment = usePaymentChoice();
+
+  const { data: methods } = usePaymentMethods();
+  const { data: profile } = useProfile();
+  const [method, setMethod] = useState<PayMethod | null>('card');
   const openCheckout = useOpenCheckout();
   const router = useRouter();
   const attempt = useAttemptKey('extra');
-
-  /**
-   * Clear on the way out rather than in an effect watching `open`.
-   *
-   * Reopening must start clean — a leftover selection from a dismissed sheet
-   * would silently re-charge for something the customer backed out of — but
-   * doing that in an effect means a setState during render-commit, which
-   * cascades an extra render on every close. The dismiss *is* the event, so
-   * handle it here; the scrim, the hardware back button and the cancel path all
-   * come through this one function.
-   */
-  const handleClose = () => {
-    setPicked({});
-    setBundles({});
-    payment.reset();
-    attempt.next();
-    createExtra.reset();
-    onClose();
-  };
 
   const lines = useMemo(
     () =>
@@ -183,42 +179,71 @@ export function ExtraOrderSheet({
     [bundles],
   );
 
-  const total = useMemo(() => {
-    const itemPrice = new Map((addons ?? []).map((a) => [a.id, a.base_price]));
-    const bundlePrice = new Map((packages ?? []).map((p) => [p.id, p.price]));
-
-    return (
-      lines.reduce((sum, l) => sum + (itemPrice.get(l.menu_item_id) ?? 0) * l.quantity, 0) +
-      packageLines.reduce((sum, l) => sum + (bundlePrice.get(l.package_id) ?? 0) * l.quantity, 0)
-    );
-  }, [lines, packageLines, addons, packages]);
-
   const lineCount = lines.length + packageLines.length;
 
-  const useManual = payment.pay === 'manual';
-  const pay: Pay = useManual ? 'manual' : 'card';
+  const quote = useOrderQuote(
+    open && canOrder && targetId !== undefined && lineCount > 0
+      ? { daily_delivery_id: targetId, items: lines, packages: packageLines }
+      : null,
+  );
+  const cashAmount = quote.data?.standard.total ?? 0;
+  const options = paymentOptions({
+    methods,
+    product: 'extra',
+    amount: cashAmount,
+    cashOverLimit: !isCashAllowedForAmount(cashAmount),
+    cashRestricted: !!profile?.account_standing?.cash_blocked,
+  });
+  const chosen = effectiveMethod(method, options);
+  const breakdown = lineCount > 0 && quote.data ? breakdownFor(quote.data, chosen) : null;
 
   /** What this attempt sends: the same basket again is a retry, anything else a new order. */
-  const basket = `${deliveryId}-${pay}-${[
+  const basket = `${targetId}-${chosen}-${[
     ...lines.map((l) => `i${l.menu_item_id}x${l.quantity}`),
     ...packageLines.map((l) => `p${l.package_id}x${l.quantity}`),
   ]
     .sort()
     .join('.')}`;
 
+  const reset = () => {
+    setPicked({});
+    setBundles({});
+    setChosenId(null);
+    setMethod('card');
+    attempt.next();
+  };
+
+  /**
+   * Clear on the way out rather than in an effect watching `open`.
+   *
+   * Reopening must start clean — a leftover selection from a dismissed sheet
+   * would silently re-charge for something the customer backed out of — but
+   * doing that in an effect means a setState during render-commit, which
+   * cascades an extra render on every close. The dismiss *is* the event, so
+   * handle it here; the scrim, the hardware back button and the cancel path all
+   * come through this one function.
+   */
+  const handleClose = () => {
+    reset();
+    createExtra.reset();
+    onClose();
+  };
+
   const submit = () => {
-    if (lineCount === 0 || !beforeCutoff) return;
-    const idempotencyKey = attempt.keyFor(basket);
+    if (!breakdown || !canOrder || targetId === undefined) return;
+    const choice = submitGateway(chosen, 'extra');
+    if (!choice.ok) return;
+    const pay = chosen;
 
     createExtra.mutate(
       {
         payload: {
-          daily_delivery_id: deliveryId,
+          daily_delivery_id: targetId,
           items: lines,
           packages: packageLines,
-          ...gatewayFor(pay),
+          gateway: choice.gateway,
         },
-        idempotencyKey,
+        idempotencyKey: attempt.keyFor(basket),
       },
       {
         onSuccess: async (placed) => {
@@ -227,22 +252,20 @@ export function ExtraOrderSheet({
           if (placed.kind === 'checkout') {
             const paymentId = await openCheckout(placed.checkoutUrl);
             if (paymentId === null) return;
-            setPicked({});
-            setBundles({});
-            payment.reset();
-            attempt.next();
+            reset();
             onClose();
             router.replace(paymentResultHref(paymentId));
             return;
           }
           const order = placed.order;
-          setPicked({});
-          setBundles({});
-          payment.reset();
-          attempt.next();
+          reset();
           onClose();
           toast.success(
-            pay === 'manual' ? t('ordering.manual.extrasPlaced') : t('ordering.extras.added'),
+            pay === 'manual'
+              ? t('ordering.manual.extrasPlaced')
+              : pay === 'cash'
+                ? t('ordering.extras.addedCash')
+                : t('ordering.extras.added'),
           );
           if (pay === 'manual') {
             // Nothing goes on the plate until staff see the money; the order
@@ -257,6 +280,9 @@ export function ExtraOrderSheet({
     );
   };
 
+  const amount = breakdown ? formatMoney(breakdown.total) : '';
+  const noMeals = !!optionsQuery.data && meals.length === 0;
+
   return (
     <Sheet
       open={open}
@@ -265,50 +291,101 @@ export function ExtraOrderSheet({
       description={t('ordering.extras.description')}
       footer={
         <Button
+          testID="extra-submit"
           label={
             lineCount === 0
               ? t('ordering.addons.addExtras')
-              : useManual
-                ? t('ordering.manual.place', { amount: formatMoney(total) })
-                : t('ordering.extras.addAmount', {
-                    // Card: the server adds its processing fee once; shown so the label matches the charge.
-                    amount: formatMoney(chargedTotal(total, payment.cardFee)),
-                  })
+              : !breakdown
+                ? t('ordering.pricing.working')
+                : chosen === 'manual'
+                  ? t('ordering.manual.place', { amount })
+                  : chosen === 'cash'
+                    ? t('ordering.extras.addPayCash', { amount })
+                    : t('ordering.extras.addAmount', { amount })
           }
           size="lg"
           loading={createExtra.isPending}
-          disabled={lineCount === 0 || !beforeCutoff}
+          disabled={!breakdown || !chosen || !canOrder}
           onPress={submit}
         />
       }
     >
-      {!beforeCutoff ? (
+      {!canOrder && !noMeals && !optionsQuery.isLoading ? (
         <View className="mb-4 rounded-2xl bg-warning-soft px-4 py-3">
-          <Text className="text-xs text-warning">
-            {t('ordering.extras.pastCutoff')}
-          </Text>
+          <Text className="text-xs text-warning">{t('ordering.extras.pastCutoff')}</Text>
         </View>
       ) : null}
 
       {createExtra.isError ? (
         <InlineError error={createExtra.error} className="mb-4" />
       ) : null}
+      {optionsQuery.isError ? (
+        <InlineError error={optionsQuery.error} className="mb-4" />
+      ) : null}
 
-      {isLoading || packagesLoading ? (
-        <SkeletonText lines={6} />
-      ) : (addons?.length ?? 0) === 0 && (packages?.length ?? 0) === 0 ? (
+      {noMeals ? (
         <EmptyState
-          title={t('ordering.extras.emptyTitle')}
-          description={t('ordering.extras.emptyBody')}
+          title={t('ordering.extras.noMealsTitle')}
+          description={t('ordering.extras.noMealsBody')}
         />
       ) : (
         <View className="gap-5 pb-2">
-          {(packages?.length ?? 0) > 0 ? (
+          {meals.length > 0 ? (
+            <View className="gap-2">
+              <Text className="text-sm font-bold text-text-primary">{t('ordering.extras.pickDay')}</Text>
+              <FilterChips
+                chips={dates.map((date) => ({
+                  key: date,
+                  label: formatShortDate(date),
+                  active: date === selectedDate,
+                  onPress: () => setChosenId(meals.find((m) => m.date === date)!.delivery_id),
+                }))}
+              />
+              <Text className="text-sm font-bold text-text-primary">{t('ordering.extras.pickMeal')}</Text>
+              <FilterChips
+                chips={meals
+                  .filter((m) => m.date === selectedDate)
+                  .map((m) => ({
+                    key: `meal-${m.delivery_id}`,
+                    label: m.slot_name,
+                    active: m.delivery_id === targetId,
+                    onPress: () => setChosenId(m.delivery_id),
+                  }))}
+              />
+              {meal?.box_name || meal?.address ? (
+                <Text className="text-xs text-text-muted">
+                  {[meal.box_name, meal.address].filter(Boolean).join(' · ')}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {meal && meal.extras.length > 0 ? (
+            <View className="gap-2">
+              <Text className="text-sm font-bold text-text-primary">{t('ordering.extras.onThisMeal')}</Text>
+              <MealExtras extras={meal.extras} />
+            </View>
+          ) : null}
+
+          <FoodPicker
+            quantities={picked}
+            disabled={!canOrder}
+            onChange={(item, next) =>
+              setPicked((prev) => {
+                if (next <= 0) {
+                  const { [item.id]: _removed, ...rest } = prev;
+                  return rest;
+                }
+                return { ...prev, [item.id]: next };
+              })
+            }
+          />
+
+          {!packagesLoading && (packages?.length ?? 0) > 0 ? (
             <View className="gap-3">
               <Text className="text-sm font-bold text-text-primary">
                 {t('ordering.extras.packages')}
               </Text>
-
               {packages!.map((pkg) => {
                 const quantity = bundles[pkg.id] ?? 0;
                 const saves =
@@ -363,7 +440,7 @@ export function ExtraOrderSheet({
                           value={quantity}
                           min={1}
                           label={t('ordering.a11y.quantity', { name: pkg.name })}
-                          disabled={!beforeCutoff}
+                          disabled={!canOrder}
                           onChange={(next) =>
                             setBundles((prev) => {
                               if (next <= 0) {
@@ -378,11 +455,11 @@ export function ExtraOrderSheet({
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t('ordering.a11y.add', { name: pkg.name })}
-                          disabled={!beforeCutoff}
+                          disabled={!canOrder}
                           onPress={() => setBundles((prev) => ({ ...prev, [pkg.id]: 1 }))}
                           className={cn(
                             'rounded-xl bg-surface-muted px-3 py-2 active:opacity-70',
-                            !beforeCutoff && 'opacity-40',
+                            !canOrder && 'opacity-40',
                           )}
                         >
                           <Text className="text-xs font-bold text-text-primary">
@@ -397,87 +474,37 @@ export function ExtraOrderSheet({
             </View>
           ) : null}
 
-          {(addons?.length ?? 0) > 0 ? (
-            <Text className="text-sm font-bold text-text-primary">
-              {t('ordering.extras.singleItems')}
-            </Text>
-          ) : null}
-
-          {(addons ?? []).map((addon) => {
-            const quantity = picked[addon.id] ?? 0;
-
-            return (
-              <View
-                key={addon.id}
-                className={cn(
-                  'flex-row items-center gap-3 rounded-2xl border p-3',
-                  quantity > 0 ? 'border-brand-500 bg-brand-50' : 'border-border',
-                )}
-              >
-                <FoodImage
-                  uri={addon.image_url}
-                  glyphSize="sm"
-                  className="h-12 w-12 rounded-xl"
-                />
-
-                <View className="flex-1">
-                  <Text numberOfLines={1} className="text-sm font-bold text-text-primary">
-                    {addon.name}
-                  </Text>
-                  <Text className="mt-0.5 text-xs font-semibold text-brand-500">
-                    {formatMoney(addon.base_price)}
-                  </Text>
-                </View>
-
-                {quantity > 0 ? (
-                  <Stepper
-                    size="sm"
-                    value={quantity}
-                    min={1}
-                    label={t('ordering.a11y.quantity', { name: addon.name })}
-                    disabled={!beforeCutoff}
-                    onChange={(next) =>
-                      setPicked((prev) => {
-                        if (next <= 0) {
-                          const { [addon.id]: _removed, ...rest } = prev;
-                          return rest;
-                        }
-                        return { ...prev, [addon.id]: next };
-                      })
-                    }
-                  />
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('ordering.a11y.add', { name: addon.name })}
-                    disabled={!beforeCutoff}
-                    onPress={() => setPicked((prev) => ({ ...prev, [addon.id]: 1 }))}
-                    className={cn(
-                      'rounded-xl bg-surface-muted px-3 py-2 active:opacity-70',
-                      !beforeCutoff && 'opacity-40',
-                    )}
-                  >
-                    <Text className="text-xs font-bold text-text-primary">
-                            {t('common.actions.add')}
-                          </Text>
-                  </Pressable>
-                )}
-              </View>
-            );
-          })}
-
-          {/* Only once there is something to pay for, and only when there is a
-              choice: card alone needs no question. */}
-          {lineCount > 0 && payment.manualOffered ? (
+          {/* Only once there is something to pay for. */}
+          {lineCount > 0 ? (
             <View className="gap-3 border-t border-border pt-5">
-              <Text className="text-sm font-bold text-text-primary">{t('ordering.payment')}</Text>
-              <Checkbox
-                checked={useManual}
-                onChange={payment.chooseManual}
-                disabled={!beforeCutoff}
-                label={t('ordering.manual.label', { method: payment.manualLabel })}
-                description={t('ordering.manual.hintExtras')}
-              />
+              {menu ? (
+                <Text className="text-xs text-text-muted">
+                  {[
+                    ...lines.map((l) =>
+                      t('ordering.itemQty', {
+                        qty: l.quantity,
+                        name: menu.find((i) => i.id === l.menu_item_id)?.name ?? '',
+                      }),
+                    ),
+                    ...packageLines.map((l) =>
+                      t('ordering.itemQty', {
+                        qty: l.quantity,
+                        name: packages?.find((p) => p.id === l.package_id)?.name ?? '',
+                      }),
+                    ),
+                  ].join(t('ordering.listSeparator'))}
+                </Text>
+              ) : null}
+              {options.length > 0 ? (
+                <>
+                  <Text className="text-sm font-bold text-text-primary">{t('ordering.payment')}</Text>
+                  <PaymentMethodPicker options={options} value={chosen} onChange={setMethod} />
+                </>
+              ) : null}
+              {quote.isError ? <InlineError error={quote.error} /> : null}
+              {breakdown ? (
+                <PriceBreakdown breakdown={breakdown} itemsLabel={t('ordering.items')} testID="extra" />
+              ) : null}
             </View>
           ) : null}
         </View>

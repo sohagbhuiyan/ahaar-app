@@ -246,7 +246,7 @@ describe('renew screen', () => {
     mockGetRenewal.mockResolvedValue(ctx());
     await show();
     await fireEvent.press(await screen.findByTestId('renew-plan-2'));
-    await waitFor(() => expect(mockGetRenewal).toHaveBeenCalledWith('10', 2));
+    await waitFor(() => expect(mockGetRenewal).toHaveBeenCalledWith('10', 2, undefined));
   });
 
   it('pays by bKash / Nagad over WhatsApp', async () => {
@@ -287,5 +287,33 @@ describe('renew screen', () => {
     mockGetRenewal.mockResolvedValue(ctx({ can_renew: false, blocked_reason: 'never_started' }));
     await show();
     expect(await screen.findByText('This plan never started. Choose a plan to buy instead.')).toBeTruthy();
+  });
+
+  it('shows the server breakdown for its address and blocks one it cannot price', async () => {
+    const bill = (card_fee: number, total: number) => ({
+      subtotal: 49.95, delivery_fee: 5, card_fee, vat_rate: 15, vat_included: true, vat_amount: 7.17, vat_added: 0, total,
+    });
+    mockGetRenewal.mockResolvedValue(ctx({ pricing: { standard: bill(0, 54.95), card: bill(1, 55.95) } }));
+    await show();
+    expect(await screen.findByTestId('renew-delivery')).toHaveTextContent(/5/);
+    expect(screen.getByTestId('renew-total')).toHaveTextContent(/55\.95/);
+  });
+
+  it('prices the chosen address again and blocks one we do not deliver to', async () => {
+    const bill = {
+      subtotal: 49.95, delivery_fee: 5, card_fee: 1, vat_rate: 15, vat_included: true, vat_amount: 7.3, vat_added: 0, total: 55.95,
+    };
+    mockGetRenewal.mockImplementation(async (_id, _plan, addressId) =>
+      ctx({ pricing: addressId === 6 ? null : { standard: bill, card: bill } }),
+    );
+    await show();
+    expect(await screen.findByTestId('renew-total')).toHaveTextContent(/55\.95/);
+    expect(screen.queryByTestId('renew-unavailable')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Office'));
+    expect(await screen.findByTestId('renew-unavailable')).toBeTruthy();
+    expect(mockGetRenewal).toHaveBeenLastCalledWith('10', undefined, 6);
+    expect(screen.queryByTestId('renew-delivery')).toBeNull();
+    expect(screen.getByTestId('renew-submit').props.accessibilityState.disabled).toBe(true);
   });
 });

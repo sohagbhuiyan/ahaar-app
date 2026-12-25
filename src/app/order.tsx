@@ -6,12 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
 import {
+  AddFoodSheet,
   AddressFormSheet,
   AddressPicker,
   FoodImage,
   formatAddress,
   OfflineBanner,
   PaymentMethodPicker,
+  PriceBreakdown,
   ScreenHeader,
 } from '@/components/shared';
 import {
@@ -24,6 +26,7 @@ import {
   Separator,
   Stepper,
 } from '@/components/ui';
+import { breakdownFor } from '@/lib/api/pricing';
 import { isApiError } from '@/lib/api/types/common';
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
@@ -108,7 +111,12 @@ export default function InstantOrderScreen() {
   // The server's price for this basket (signed in). It is what checkout will
   // charge, so it is what the screen shows; the local sum is only a fallback
   // for a visitor who has not signed in yet.
-  const pricing = useCartPricing(signedIn);
+  const effectiveAddressId =
+    addressId ??
+    addresses?.find((a) => a.is_default)?.id ??
+    addresses?.[0]?.id ??
+    null;
+  const pricing = useCartPricing(signedIn, effectiveAddressId);
   const priced = pricing.data ?? null;
   const unavailable = useMemo(
     () =>
@@ -135,18 +143,15 @@ export default function InstantOrderScreen() {
 
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-
-  const effectiveAddressId =
-    addressId ??
-    addresses?.find((a) => a.is_default)?.id ??
-    addresses?.[0]?.id ??
-    null;
+  const [addFoodOpen, setAddFoodOpen] = useState(false);
 
   const localTotal =
     lines.reduce((sum, l) => sum + l.unit_price * l.quantity, 0) +
     packageLines.reduce((sum, l) => sum + l.unit_price * l.quantity, 0);
 
-  const total = priced?.total ?? localTotal;
+  // What cash and bKash / Nagad pay; the local sum only until the server answers.
+  const total = priced?.pricing?.standard.total ?? priced?.total ?? localTotal;
+  const undeliverable = !!priced?.delivery_unavailable;
 
   // A basket of nothing but boxes is a valid basket — the API needs at least
   // one line across `items` and `packages`, not specifically a dish.
@@ -174,7 +179,8 @@ export default function InstantOrderScreen() {
   const useManual = chosen === 'manual';
   // Card adds the server's flat processing fee once; cash and bKash / Nagad don't.
   const paymentFee = orderPaymentFee(chosen, priced, paymentMethods?.moyasar?.order_fee);
-  const charged = chargedTotal(total, paymentFee, priced?.card_total);
+  const breakdown = priced?.pricing && !undeliverable ? breakdownFor(priced.pricing, chosen) : null;
+  const charged = breakdown?.total ?? chargedTotal(total, paymentFee, priced?.card_total);
 
   /**
    * One key per attempt, not per basket. Kept across a dropped response (a
@@ -298,6 +304,9 @@ export default function InstantOrderScreen() {
             // Re-price on screen; the customer confirms the new total.
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
           }
+          if (isApiError(error) && error.reason === 'delivery_unavailable') {
+            void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
+          }
           if (isApiError(error) && error.reason === 'cash_limit') {
             setPicked('card');
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
@@ -321,6 +330,7 @@ export default function InstantOrderScreen() {
     !!priced &&
     !pricing.isFetching &&
     !priced.has_unavailable &&
+    !undeliverable &&
     !holdNotice &&
     refusal?.kind !== 'dues_outstanding' &&
     !createOrder.isPending;
@@ -466,6 +476,15 @@ export default function InstantOrderScreen() {
           </View>
         ) : null}
 
+        <View className="mt-4 px-5">
+          <Button
+            testID="order-add-food"
+            label={t('ordering.extras.addFood')}
+            variant="outline"
+            onPress={() => setAddFoodOpen(true)}
+          />
+        </View>
+
         {/* When: ASAP, or closed */}
         <View className="mt-6 px-5">
           <OrderingNotice status={ordering} />
@@ -513,7 +532,7 @@ export default function InstantOrderScreen() {
         <View className="mt-6 px-5">
           <Card>
             <View className="p-5">
-              {priced ? (
+              {priced && !priced.pricing ? (
                 <View className="mb-3 gap-1" testID="order-server-totals">
                   <SummaryRow
                     label={t('ordering.cart.subtotal')}
@@ -541,12 +560,32 @@ export default function InstantOrderScreen() {
                   <Text testID="order-unavailable-notice" className="text-xs text-warning">{unavailableMessage}</Text>
                 </View>
               ) : null}
-              <View className="flex-row items-center justify-between">
-                <Text className="text-base font-bold text-text-primary">{t('ordering.total')}</Text>
-                <Text testID="order-total" className="text-xl font-bold text-brand-500">
-                  {formatMoney(charged)}
-                </Text>
-              </View>
+              {undeliverable ? (
+                <View accessibilityRole="alert" className="mb-3 rounded-2xl bg-warning-soft px-4 py-3">
+                  <Text testID="order-undeliverable" className="text-xs text-warning">
+                    {t('ordering.pricing.unavailable')}
+                  </Text>
+                </View>
+              ) : null}
+              {breakdown ? (
+                <PriceBreakdown breakdown={breakdown} itemsLabel={t('ordering.items')} testID="order" />
+              ) : (
+                <>
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-base font-bold text-text-primary">
+                      {priced ? t('ordering.total') : t('ordering.items')}
+                    </Text>
+                    <Text testID="order-total" className="text-xl font-bold text-brand-500">
+                      {formatMoney(charged)}
+                    </Text>
+                  </View>
+                  {!priced ? (
+                    <Text testID="order-price-later" className="mt-1 text-xs text-text-muted">
+                      {t('ordering.pricing.later')}
+                    </Text>
+                  ) : null}
+                </>
+              )}
               <Separator className="my-3" />
 
               <View className="gap-1">
@@ -610,9 +649,9 @@ export default function InstantOrderScreen() {
             !signedIn
               ? t('ordering.order.signInToPlace')
               : useCash
-                ? t('ordering.order.placeCash', { amount: formatMoney(total) })
+                ? t('ordering.order.placeCash', { amount: formatMoney(charged) })
                 : useManual
-                  ? t('ordering.manual.place', { amount: formatMoney(total) })
+                  ? t('ordering.manual.place', { amount: formatMoney(charged) })
                   : t('ordering.order.place', { amount: formatMoney(charged) })
           }
           size="lg"
@@ -623,6 +662,8 @@ export default function InstantOrderScreen() {
           }
         />
       </View>
+
+      <AddFoodSheet open={addFoodOpen} onClose={() => setAddFoodOpen(false)} />
 
       <AddressFormSheet
         open={addressFormOpen}

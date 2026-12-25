@@ -8,6 +8,8 @@ import { toast } from 'sonner-native';
 import {
   DeliveryAddressBlock,
   CashPlanCard,
+  ExtraOrderSheet,
+  MealExtras,
   ManualPaymentCard,
   MealAddressSheet,
   NextCycleCard,
@@ -32,6 +34,7 @@ import { isApiError } from '@/lib/api/types/common';
 import type { Delivery, SubscriptionStatus } from '@/lib/api/types/subscription';
 import { chargedTotal, isPayable, paymentResultHref } from '@/lib/payments';
 import {
+  useExtraOptions,
   useOpenCheckout,
   usePauseSubscription,
   useQuota,
@@ -95,6 +98,10 @@ export default function SubscriptionDetailScreen() {
 
   const pause = usePauseSubscription(subscription?.id ?? 0);
   const resume = useResumeSubscription(subscription?.id ?? 0);
+
+  // Only an active plan takes extra food.
+  const { data: extraOptions } = useExtraOptions(subscription?.id, subscription?.status === 'active');
+  const [extraOpen, setExtraOpen] = useState(false);
 
   const [pendingPause, setPendingPause] = useState<Delivery | null>(null);
   const [addressTarget, setAddressTarget] = useState<number | 'all' | null>(null);
@@ -345,7 +352,43 @@ export default function SubscriptionDetailScreen() {
 
             <Separator className="my-4" />
 
-            {subscription.payment_fee > 0 ? (
+            {subscription.total_amount != null ? (
+              <View testID="subscription-breakdown" className="mb-2 gap-1">
+                <Row
+                  label={t('builder.checkout.planPrice')}
+                  value={formatMoney(subscription.price_paid)}
+                />
+                <Row
+                  label={t('ordering.pricing.delivery')}
+                  value={
+                    (subscription.delivery_fee ?? 0) > 0
+                      ? formatMoney(subscription.delivery_fee)
+                      : t('ordering.cart.free')
+                  }
+                />
+                {subscription.payment_fee > 0 ? (
+                  <Row
+                    label={t('ordering.cart.cardFee')}
+                    value={formatMoney(subscription.payment_fee)}
+                  />
+                ) : null}
+                {(subscription.tax_amount ?? 0) > 0 ? (
+                  <Row
+                    label={
+                      subscription.tax_rate
+                        ? t(
+                            subscription.tax_included === false
+                              ? 'ordering.pricing.vat'
+                              : 'ordering.pricing.vatIncluded',
+                            { rate: subscription.tax_rate },
+                          )
+                        : t('ordering.taxIncluded')
+                    }
+                    value={formatMoney(subscription.tax_amount)}
+                  />
+                ) : null}
+              </View>
+            ) : subscription.payment_fee > 0 ? (
               <View testID="subscription-payment-fee" className="mb-2 gap-1">
                 <Row
                   label={t('builder.checkout.planPrice')}
@@ -358,9 +401,16 @@ export default function SubscriptionDetailScreen() {
               </View>
             ) : null}
             <View className="flex-row items-center justify-between">
-              <Text className="text-base font-bold text-text-primary">{t('account.paid')}</Text>
+              <Text className="text-base font-bold text-text-primary">
+                {subscription.total_amount != null && subscription.payment?.status !== 'succeeded'
+                  ? t('ordering.total')
+                  : t('account.paid')}
+              </Text>
               <Text testID="subscription-paid" className="text-xl font-bold text-brand-500">
-                {formatMoney(chargedTotal(subscription.price_paid, subscription.payment_fee))}
+                {formatMoney(
+                  subscription.total_amount ??
+                    chargedTotal(subscription.price_paid, subscription.payment_fee),
+                )}
               </Text>
             </View>
 
@@ -511,6 +561,17 @@ export default function SubscriptionDetailScreen() {
                       ) : null}
                     </Pressable>
 
+                    {extraOptions?.deliveries
+                      .filter((d) => d.date === date && d.extras.length > 0)
+                      .map((d) => (
+                        <View key={d.delivery_id} className="mt-2">
+                          <Text className="mb-1 text-xs font-semibold text-text-secondary">
+                            {t('ordering.extras.onMeal', { meal: d.slot_name })}
+                          </Text>
+                          <MealExtras extras={d.extras} />
+                        </View>
+                      ))}
+
                     {/* Only offered while every meal that day is still open —
                         the API refuses otherwise, and a button that always
                         422s is worse than no button. */}
@@ -554,6 +615,14 @@ export default function SubscriptionDetailScreen() {
         </View>
 
         <View className="mt-6 gap-2">
+          {subscription.status === 'active' ? (
+            <Button
+              testID="add-extra-food"
+              label={t('ordering.extras.addFood')}
+              variant="secondary"
+              onPress={() => setExtraOpen(true)}
+            />
+          ) : null}
           <Button
             label={t('account.subscription.viewSchedule')}
             onPress={() =>
@@ -577,6 +646,17 @@ export default function SubscriptionDetailScreen() {
           />
         </View>
       </ScrollView>
+
+      {extraOpen ? (
+        <ExtraOrderSheet
+          open
+          onClose={() => setExtraOpen(false)}
+          subscriptionId={subscription.id}
+          onPlaced={(order) =>
+            router.push({ pathname: '/orders/[id]', params: { id: String(order.id) } })
+          }
+        />
+      ) : null}
 
       <MealAddressSheet
         subscription={subscription}

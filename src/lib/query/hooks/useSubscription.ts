@@ -175,12 +175,12 @@ function invalidateSubscriptionTree(
  * The renew / restart screen for one plan. `planId` re-prices it for another
  * plan on sale; the previous answer stays on screen while that loads.
  */
-export function useRenewal(id: string | number | undefined, planId?: number) {
+export function useRenewal(id: string | number | undefined, planId?: number, addressId?: number) {
   const signedIn = useIsSignedIn();
 
   return useQuery({
-    queryKey: queryKeys.subscription.renewal(id ?? '', planId),
-    queryFn: () => subscriptionsApi.getRenewal(id!, planId),
+    queryKey: queryKeys.subscription.renewal(id ?? '', planId, addressId),
+    queryFn: () => subscriptionsApi.getRenewal(id!, planId, addressId),
     enabled: signedIn && id !== undefined && id !== '',
     placeholderData: (previous) => previous,
   });

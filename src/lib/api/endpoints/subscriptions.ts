@@ -13,6 +13,7 @@ import { apiClient, unwrap } from '../client';
 import { checkoutUrlOf } from '../placement';
 import {
   normalizeAddressChange,
+  normalizeExtraOptions,
   normalizePaginated,
   normalizeQuota,
   normalizeRenewalContext,
@@ -23,6 +24,7 @@ import type {
   AddressChange,
   ChangeAddressPayload,
   CreateSubscriptionPayload,
+  ExtraOptions,
   PauseSubscriptionPayload,
   RenewalContext,
   RenewSubscriptionPayload,
@@ -32,6 +34,12 @@ import type {
 
 type Raw = Record<string, unknown>;
 type PaginatedBody = { data?: Raw[]; meta?: Paginated<Subscription>['meta'] };
+
+/** GET /subscriptions/{id}/extra-options — the upcoming meals that take extra food. */
+export async function getExtraOptions(id: number | string): Promise<ExtraOptions> {
+  const { data } = await apiClient.get<{ data: Record<string, unknown> }>(`/subscriptions/${id}/extra-options`);
+  return normalizeExtraOptions(unwrap(data));
+}
 
 /** GET /subscriptions — paginated, newest first. */
 export async function getSubscriptions(
@@ -190,14 +198,19 @@ export async function changeSubscriptionAddress(
 /**
  * GET /subscriptions/{id}/renewal — the renew (or restart) screen, pre-filled:
  * plans on sale, address, start date and the deadline to pay by. `planId`
- * re-prices and re-dates it for another plan.
+ * re-prices and re-dates it for another plan; `addressId` prices it for that
+ * address.
  */
 export async function getRenewal(
   id: number | string,
   planId?: number,
+  addressId?: number,
 ): Promise<RenewalContext> {
   const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/subscriptions/${id}/renewal`, {
-    params: planId ? { plan_id: planId } : undefined,
+    params:
+      planId || addressId
+        ? { ...(planId ? { plan_id: planId } : {}), ...(addressId ? { address_id: addressId } : {}) }
+        : undefined,
   });
   return normalizeRenewalContext(unwrap(data));
 }

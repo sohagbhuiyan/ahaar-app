@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query';
 
 import * as ordersApi from '../../api/endpoints/orders';
+import * as subscriptionsApi from '../../api/endpoints/subscriptions';
 import type { Placement } from '../../api/placement';
 import type {
   CreateExtraOrderPayload,
@@ -109,6 +110,30 @@ export function useOrder(id: string | number | undefined) {
   });
 }
 
+/** The meals of one plan that still take extra food, with their extras. */
+export function useExtraOptions(subscriptionId: number | string | undefined, enabled = true) {
+  const signedIn = useIsSignedIn();
+
+  return useQuery({
+    queryKey: queryKeys.subscription.extraOptions(subscriptionId ?? ''),
+    queryFn: () => subscriptionsApi.getExtraOptions(subscriptionId!),
+    enabled: enabled && signedIn && subscriptionId !== undefined,
+    staleTime: 15 * 1000,
+    refetchOnMount: 'always',
+  });
+}
+
+/** The server's price for a basket of extras; null while there is nothing to price. */
+export function useOrderQuote(payload: Parameters<typeof ordersApi.quoteOrder>[0] | null) {
+  return useQuery({
+    queryKey: queryKeys.orders.quote(payload),
+    queryFn: () => ordersApi.quoteOrder(payload!),
+    enabled: payload !== null,
+    staleTime: 30 * 1000,
+    meta: { persist: false },
+  });
+}
+
 /** Extras attach to an existing delivery and must beat its cutoff. */
 export function useCreateExtraOrder(options?: { onSuccess?: (placed: Placement) => void }) {
   const queryClient = useQueryClient();
@@ -126,6 +151,7 @@ export function useCreateExtraOrder(options?: { onSuccess?: (placed: Placement) 
       if (placed.kind === 'order') {
         const order = placed.order;
         queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
         if (order.daily_delivery_id) {
           queryClient.invalidateQueries({
             queryKey: queryKeys.menu.detail(order.daily_delivery_id),
@@ -202,6 +228,7 @@ export function useCancelOrder() {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() });
       // Cancelling pulls the order's materialised items off the delivery.
       if (order.daily_delivery_id) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.subscription.all() });
         queryClient.invalidateQueries({
           queryKey: queryKeys.menu.detail(order.daily_delivery_id),
         });

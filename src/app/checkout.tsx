@@ -30,6 +30,7 @@ import {
 } from '@/components/ui';
 import type { SubscriptionPurchase } from '@/lib/api/endpoints/subscriptions';
 import { normalizeQuote } from '@/lib/api/normalize';
+import { breakdownFor } from '@/lib/api/pricing';
 import { isApiError } from '@/lib/api/types/common';
 import type { CreateSubscriptionPayload } from '@/lib/api/types/subscription';
 import { formatDayMonth } from '@/lib/deliveries';
@@ -90,11 +91,6 @@ export default function CheckoutScreen() {
 
   const draft = useSubscriptionDraft();
   const { source, menu, boxes, quotePayload } = draft;
-  const quoteQuery = useSubscriptionQuote(quotePayload);
-  // Null unless it prices exactly what is on screen.
-  const quote = quotePayload && !quoteQuery.isPlaceholderData ? quoteQuery.data : undefined;
-  const price = quote?.price ?? 0;
-
   const addressId = useCartStore((s) => s.addressId);
   const savedMealAddresses = useCartStore((s) => s.mealAddresses);
   const draftId = useCartStore((s) => s.draftId);
@@ -112,6 +108,35 @@ export default function CheckoutScreen() {
   const [submitError, setSubmitError] = useState<unknown>(null);
   // A confirmed due puts the account on hold: the API refuses the purchase (403 dues_outstanding).
   const { data: profile, refetch: refetchProfile } = useProfile();
+
+  const effectiveAddressId =
+    addresses?.find((a) => a.id === addressId)?.id ??
+    addresses?.find((a) => a.is_default)?.id ??
+    addresses?.[0]?.id ??
+    addressId;
+
+  // An address deleted since it was picked no longer counts.
+  const mealAddresses = Object.fromEntries(
+    Object.entries(savedMealAddresses).filter(
+      ([, id]) => !addresses || addresses.some((a) => a.id === id),
+    ),
+  );
+
+  // Delivery is priced for where the meals go, so the quote says where.
+  const elsewhere = (menu?.meals ?? [])
+    .filter((meal) => mealAddresses[meal.id] && mealAddresses[meal.id] !== effectiveAddressId)
+    .map((meal) => ({ slot_id: meal.id, address_id: mealAddresses[meal.id] }));
+  const pricedPayload =
+    quotePayload && signedIn && effectiveAddressId
+      ? {
+          ...quotePayload,
+          address_id: effectiveAddressId,
+          ...(elsewhere.length > 0 ? { addresses: elsewhere } : {}),
+        }
+      : quotePayload;
+  const quoteQuery = useSubscriptionQuote(pricedPayload);
+  // Null unless it prices exactly what is on screen.
+  const quote = pricedPayload && !quoteQuery.isPlaceholderData ? quoteQuery.data : undefined;
   // Card (Moyasar), cash on delivery or bKash / Nagad (WhatsApp, confirmed by staff).
   const { data: paymentMethods } = usePaymentMethods();
   const [picked, setPicked] = useState<PayMethod | null>('card');
@@ -119,20 +144,14 @@ export default function CheckoutScreen() {
   const options = paymentOptions({
     methods: paymentMethods,
     product: 'subscription',
-    amount: price,
-    cashOverLimit: !isCashAllowedForAmount(price),
+    amount: quote?.pricing?.standard.total ?? quote?.price ?? 0,
+    cashOverLimit: !isCashAllowedForAmount(quote?.pricing?.standard.total ?? quote?.price ?? 0),
     cashRestricted,
   });
   const chosen = effectiveMethod(picked, options);
   const holdNotice = profile?.account_standing?.hold ? accountNotice(profile.account_standing) : null;
   const [refusal, setRefusal] = useState<DuesRefusal | null>(null);
   const openCheckout = useOpenCheckout();
-
-  const effectiveAddressId =
-    addresses?.find((a) => a.id === addressId)?.id ??
-    addresses?.find((a) => a.is_default)?.id ??
-    addresses?.[0]?.id ??
-    addressId;
 
   // The card fee belongs to the last step: only once the address is settled (or the
   // list cannot be read, when the server uses the default one) and card is the method.
@@ -142,14 +161,10 @@ export default function CheckoutScreen() {
   const cardFee = addressChosen
     ? orderPaymentFee(chosen, quote, paymentMethods?.moyasar?.subscription_fee)
     : 0;
-  const charged = chargedTotal(price, cardFee, quote?.card_total);
-
-  // An address deleted since it was picked no longer counts.
-  const mealAddresses = Object.fromEntries(
-    Object.entries(savedMealAddresses).filter(
-      ([, id]) => !addresses || addresses.some((a) => a.id === id),
-    ),
-  );
+  // The server's figures for this address and method; none until there is an address.
+  const breakdown = addressChosen && quote?.pricing ? breakdownFor(quote.pricing, chosen) : null;
+  const unavailable = addressChosen && !!quote && quote.pricing === null;
+  const charged = breakdown?.total ?? chargedTotal(quote?.price ?? 0, cardFee, quote?.card_total);
 
   const createSubscription = useCreateSubscription({
     onSuccess: async (purchase: SubscriptionPurchase) => {
@@ -210,6 +225,7 @@ export default function CheckoutScreen() {
   const canSubmit =
     !!quote &&
     addressChosen &&
+    !unavailable &&
     !quoteQuery.isError &&
     !incomplete &&
     !holdNotice &&
@@ -234,7 +250,7 @@ export default function CheckoutScreen() {
       addressId: effectiveAddressId,
       slotIds: meals.map((meal) => meal.id),
       mealAddresses,
-      expectedTotal: quote.price,
+      expectedTotal: breakdown?.total ?? quote.price,
       gateway: choice.gateway as CreateSubscriptionPayload['gateway'],
     });
 
@@ -252,7 +268,7 @@ export default function CheckoutScreen() {
           if (isApiError(error) && error.reason === 'price_changed' && error.details?.quote) {
             // Show the new price; the customer confirms it by paying again.
             queryClient.setQueryData(
-              queryKeys.builder.quote(quotePayload),
+              queryKeys.builder.quote(pricedPayload),
               normalizeQuote(error.details.quote as Record<string, unknown>),
             );
           } else if (isApiError(error) && stepForRefusal(error.reason)) {
@@ -473,8 +489,20 @@ export default function CheckoutScreen() {
       </ScrollView>
 
       <View className="border-t border-border px-5 pb-6 pt-4">
+        {unavailable ? (
+          <View testID="checkout-unavailable" accessibilityRole="alert" className="mb-3 rounded-2xl bg-warning-soft px-4 py-3">
+            <Text className="text-xs text-warning">{t('ordering.pricing.unavailable')}</Text>
+          </View>
+        ) : null}
         {quote && !incomplete ? (
-          <ChargeSummary price={quote.price} fee={cardFee} total={charged} testID="checkout" />
+          <ChargeSummary
+            price={quote.price}
+            fee={cardFee}
+            total={charged}
+            testID="checkout"
+            breakdown={breakdown}
+            note={addressChosen ? undefined : t('ordering.pricing.later')}
+          />
         ) : null}
         {/* Signed out this opens the sign-in sheet and stops — see the same
             note in `order.tsx`: submitting straight after sign-in would race

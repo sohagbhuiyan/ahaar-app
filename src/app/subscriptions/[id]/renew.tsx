@@ -17,6 +17,7 @@ import {
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
 import { ChargeSummary } from '@/components/subscribe/ChargeSummary';
 import { Button, Card, EmptyState, ErrorState, InlineError, Separator, Skeleton } from '@/components/ui';
+import { breakdownFor } from '@/lib/api/pricing';
 import { isApiError } from '@/lib/api/types/common';
 import type { NextCycle, Subscription } from '@/lib/api/types/subscription';
 import { accountNotice, duesRefusal, type DuesRefusal } from '@/lib/dues';
@@ -69,13 +70,18 @@ export default function RenewPlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [planId, setPlanId] = useState<number | undefined>(undefined);
-  const { data: ctx, isLoading, isFetching, isError, error, refetch } = useRenewal(id, planId);
   const renew = useRenewSubscription(id ?? '');
   // One key per visit: a double tap or a retry is the same renewal and payment.
   const [idempotencyKey] = useState(() => `renew-${id}-${uuidV4()}`);
 
   const { data: addresses, isError: addressesFailed } = useAddresses();
   const [addressId, setAddressId] = useState<number | null>(null);
+  // Priced by the server for the chosen address; until one is chosen, for the plan's own.
+  const { data: ctx, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useRenewal(
+    id,
+    planId,
+    addressId ?? undefined,
+  );
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [chosenStart, setChosenStart] = useState<string | null>(null);
   const [existing, setExisting] = useState<Subscription | null>(null);
@@ -154,13 +160,21 @@ export default function RenewPlanScreen() {
   const blockedByDues = !!holdNotice || refusal?.kind === 'dues_outstanding';
   // Without a readable list the server uses the default address.
   const addressChosen = effectiveAddressId !== null || !!addressesFailed;
-  const canSubmit = !!startDate && addressChosen && !!selected && !renew.isPending && !isFetching && !blockedByDues;
+  // Neither the plan nor the account has a default: say which address is meant.
+  if (ctx.address_id === null && addressId === null && effectiveAddressId !== null) {
+    setAddressId(effectiveAddressId);
+  }
+  // The previous answer stays on screen while another is fetched: not its price.
+  const pricing = isPlaceholderData ? undefined : ctx.pricing;
+  const unavailable = effectiveAddressId !== null && pricing === null;
+  const canSubmit =
+    !!startDate && addressChosen && !!selected && !renew.isPending && !isFetching && !blockedByDues && !unavailable;
 
   const options = paymentOptions({
     methods: paymentMethods,
     product: 'subscription',
-    amount: ctx.price,
-    cashOverLimit: !isCashAllowedForAmount(ctx.price),
+    amount: pricing?.standard.total ?? ctx.price,
+    cashOverLimit: !isCashAllowedForAmount(pricing?.standard.total ?? ctx.price),
     cashRestricted: !!profile?.account_standing?.cash_blocked,
   });
   const chosen = effectiveMethod(picked, options);
@@ -169,7 +183,8 @@ export default function RenewPlanScreen() {
   const cardFee = addressChosen
     ? orderPaymentFee(chosen, null, paymentMethods?.moyasar?.subscription_fee)
     : 0;
-  const charged = chargedTotal(ctx.price, cardFee);
+  const breakdown = addressChosen && pricing ? breakdownFor(pricing, chosen) : null;
+  const charged = breakdown?.total ?? chargedTotal(ctx.price, cardFee);
 
   const submit = () => {
     if (!canSubmit) return;
@@ -373,7 +388,19 @@ export default function RenewPlanScreen() {
       </ScrollView>
 
       <View className="border-t border-border px-5 pb-6 pt-4">
-        <ChargeSummary price={ctx.price} fee={cardFee} total={charged} testID="renew" />
+        {unavailable ? (
+          <View testID="renew-unavailable" accessibilityRole="alert" className="mb-3 rounded-2xl bg-warning-soft px-4 py-3">
+            <Text className="text-xs text-warning">{t('ordering.pricing.unavailable')}</Text>
+          </View>
+        ) : null}
+        <ChargeSummary
+          price={ctx.price}
+          fee={cardFee}
+          total={charged}
+          testID="renew"
+          breakdown={breakdown}
+          note={isPlaceholderData ? t('ordering.pricing.working') : undefined}
+        />
         <Button
           testID="renew-submit"
           label={

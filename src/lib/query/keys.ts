@@ -72,9 +72,11 @@ export const queryKeys = {
       ['subscription', 'detail', String(id)] as const,
     /** The single most relevant subscription, derived from the list. */
     current: () => ['subscription', 'current'] as const,
+    /** Upcoming meals that take extra food, with what is already on them. */
+    extraOptions: (id: string | number) => ['subscription', 'extra-options', String(id)] as const,
     /** The renew / restart screen, priced for one plan (0 = the server's pick). */
-    renewal: (id: string | number, planId?: number) =>
-      ['subscription', 'renewal', String(id), planId ?? 0] as const,
+    renewal: (id: string | number, planId?: number, addressId?: number) =>
+      ['subscription', 'renewal', String(id), planId ?? 0, addressId ?? 0] as const,
   },
 
   /** Entitlement quota (per item, per week). Not kitchen capacity. */
@@ -154,6 +156,8 @@ export const queryKeys = {
      */
     list: () => ['orders', 'list'] as const,
     detail: (id: string | number) => ['orders', 'detail', String(id)] as const,
+    /** What a basket of extras would cost on one meal. */
+    quote: (payload: unknown) => ['orders', 'quote', payload] as const,
     /** Live tracking of one instant order. Under `orders`, so sign-out sweeps it. */
     tracking: (id: string | number) => ['orders', 'tracking', String(id)] as const,
     /** The rider chat of one instant order. Under `orders`, so sign-out sweeps it. */

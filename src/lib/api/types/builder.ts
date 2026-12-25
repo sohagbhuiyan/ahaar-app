@@ -5,6 +5,7 @@
  * Mirrors `SubscriptionBuilderController` (backend `docs/meal-boxes-api.md`).
  */
 import type { DeliverySlot, Plan } from './catalog';
+import type { Pricing } from './pricing';
 
 /** One dish in a meal box. */
 export interface MealBoxItem {
@@ -108,6 +109,9 @@ export type QuotePayload = PlanChoiceInput & {
   delivery_dates: string[];
   selections: BoxSelection[];
   avoid_allergens: string[];
+  /** Where it would go, so delivery is priced for it. */
+  address_id?: number;
+  addresses?: { slot_id: number; address_id: number }[];
 };
 
 export interface QuoteDay {
@@ -134,6 +138,8 @@ export interface SubscriptionQuote {
   card_fee?: number;
   /** `price` + `card_fee`. */
   card_total?: number;
+  /** Delivery, card fee and VAT included; null where we do not deliver. */
+  pricing?: Pricing | null;
   boxes: MealBox[];
   schedule: QuoteDay[];
 }

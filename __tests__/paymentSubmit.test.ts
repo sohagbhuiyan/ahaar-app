@@ -24,7 +24,8 @@ describe('submitGateway', () => {
     expect(submitGateway('card', 'subscription')).toEqual({ ok: true, gateway: 'moyasar' });
   });
 
-  it('still refuses cash for extras and guest portions, as before', () => {
-    expect(() => submitGateway('cash', 'extra')).toThrow(/Cash on delivery/);
+  it('takes cash for extra food and still refuses it for guest portions', () => {
+    expect(submitGateway('cash', 'extra')).toEqual({ ok: true, gateway: 'cash' });
+    expect(() => submitGateway('cash', 'guest')).toThrow(/Cash on delivery/);
   });
 });

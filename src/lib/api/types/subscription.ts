@@ -7,6 +7,7 @@
 import type { DeliveryAddress, DeliverySlot, Plan } from './catalog';
 import type { BoxSelection, PlanChoiceInput } from './builder';
 import type { Payment } from './order';
+import type { Pricing } from './pricing';
 import type { SwapBlockedReason } from './swap';
 
 /**
@@ -80,6 +81,13 @@ export interface Subscription {
   price_paid: number;
   /** Charged on top of `price_paid` when paid by card; 0 otherwise. */
   payment_fee: number;
+  delivery_fee?: number;
+  tax_amount?: number;
+  /** Null on older plans. */
+  tax_rate?: number | null;
+  tax_included?: boolean;
+  /** Everything the plan cost; missing from an older API. */
+  total_amount?: number | null;
   activated_at: string | null;
   cancelled_at: string | null;
   cancellation_reason: string | null;
@@ -148,6 +156,8 @@ export interface RenewalContext {
   current_plan_available: boolean;
   selected_plan_id: number | null;
   price: number;
+  /** For the address the renewal goes to; null when it cannot be priced. */
+  pricing?: Pricing | null;
   plans: RenewalPlanOption[];
   address_id: number | null;
   proposed_start: string | null;
@@ -156,6 +166,40 @@ export interface RenewalContext {
   opens_on: string | null;
   /** A renewal already open (waiting for payment, queued or started). */
   renewal: Subscription | null;
+}
+
+/** A paid order (extra food or guest portions) riding on a plan meal. */
+export interface MealExtra {
+  order_id: number;
+  order_number: string | null;
+  type: 'extra' | 'guest';
+  status: string;
+  /** paid | cash_due | cash_collected | awaiting_transfer | awaiting_payment | unpaid | refund_due | refunded */
+  payment_state: string;
+  total_amount: number;
+  cash_to_collect: number | null;
+  /** Server-decided: whether the customer may still cancel it. */
+  can_cancel: boolean;
+  items: { name: string; quantity: number; unit_price: number; kind: 'item' | 'package' }[];
+}
+
+/** One upcoming meal that still takes extra food. */
+export interface ExtraDelivery {
+  delivery_id: number;
+  /** YYYY-MM-DD */
+  date: string;
+  slot_id: number;
+  slot_name: string;
+  box_name: string | null;
+  cutoff_at: string | null;
+  address: string | null;
+  extras: MealExtra[];
+}
+
+/** GET /subscriptions/{id}/extra-options */
+export interface ExtraOptions {
+  can_add: boolean;
+  deliveries: ExtraDelivery[];
 }
 
 /** POST /subscriptions/{id}/renew */

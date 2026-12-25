@@ -39,6 +39,7 @@ import type {
   PlanScheduleSlot,
   PlanSlot,
 } from './types/catalog';
+import { pricingField } from './pricing';
 import type { Order, OrderItem, Payment } from './types/order';
 import type {
   Delivery,
@@ -51,6 +52,7 @@ import type {
   ServedBox,
   Subscription,
   SubscriptionQuota,
+  ExtraOptions,
 } from './types/subscription';
 import type {
   AppSectionType,
@@ -466,6 +468,8 @@ export function normalizeOrder(raw: Raw): Order {
     subtotal: toNumber(raw.subtotal),
     delivery_fee: toNumber(raw.delivery_fee),
     payment_fee: toNumber(raw.payment_fee ?? 0),
+    tax_rate: raw.tax_rate != null ? toNumber(raw.tax_rate) : null,
+    tax_included: raw.tax_included !== false,
     notes: typeof raw.notes === 'string' && raw.notes.trim() !== '' ? raw.notes : null,
     tax_amount: toNumber(raw.tax_amount),
     total_amount: toNumber(raw.total_amount),
@@ -523,6 +527,11 @@ export function normalizeSubscription(raw: Raw): Subscription {
     original_end_date: (raw.original_end_date as string) ?? '',
     price_paid: toNumber(raw.price_paid),
     payment_fee: toNumber(raw.payment_fee ?? 0),
+    delivery_fee: toNumber(raw.delivery_fee ?? 0),
+    tax_amount: toNumber(raw.tax_amount ?? 0),
+    tax_rate: raw.tax_rate != null ? toNumber(raw.tax_rate) : null,
+    tax_included: raw.tax_included !== false,
+    total_amount: raw.total_amount != null ? toNumber(raw.total_amount) : null,
     activated_at: (raw.activated_at as string | null) ?? null,
     cancelled_at: (raw.cancelled_at as string | null) ?? null,
     cancellation_reason: (raw.cancellation_reason as string | null) ?? null,
@@ -532,6 +541,37 @@ export function normalizeSubscription(raw: Raw): Subscription {
     renewed_from_id: (raw.renewed_from_id as number | null | undefined) ?? null,
     next_cycle: raw.next_cycle ? normalizeNextCycle(raw.next_cycle as Raw) : null,
     renewal: raw.renewal ? normalizeRenewalSummary(raw.renewal as Raw) : null,
+  };
+}
+
+export function normalizeExtraOptions(raw: Raw): ExtraOptions {
+  return {
+    can_add: raw.can_add === true,
+    deliveries: ((raw.deliveries as Raw[] | null) ?? []).map((d) => ({
+      delivery_id: d.delivery_id as number,
+      date: (d.date as string) ?? '',
+      slot_id: d.slot_id as number,
+      slot_name: (d.slot_name as string) ?? '',
+      box_name: (d.box_name as string | null) ?? null,
+      cutoff_at: (d.cutoff_at as string | null) ?? null,
+      address: (d.address as string | null) ?? null,
+      extras: ((d.extras as Raw[] | null) ?? []).map((x) => ({
+        order_id: x.order_id as number,
+        order_number: (x.order_number as string | null) ?? null,
+        type: x.type === 'guest' ? ('guest' as const) : ('extra' as const),
+        status: (x.status as string) ?? '',
+        payment_state: (x.payment_state as string) ?? 'unpaid',
+        total_amount: toNumber(x.total_amount),
+        cash_to_collect: x.cash_to_collect != null ? toNumber(x.cash_to_collect) : null,
+        can_cancel: x.can_cancel === true,
+        items: ((x.items as Raw[] | null) ?? []).map((i) => ({
+          name: (i.name as string) ?? '',
+          quantity: toNumber(i.quantity),
+          unit_price: toNumber(i.unit_price),
+          kind: i.kind === 'package' ? ('package' as const) : ('item' as const),
+        })),
+      })),
+    })),
   };
 }
 
@@ -575,6 +615,7 @@ export function normalizeRenewalContext(raw: Raw): RenewalContext {
     current_plan_available: raw.current_plan_available !== false,
     selected_plan_id: (raw.selected_plan_id as number | null) ?? null,
     price: toNumber(raw.price),
+    ...pricingField(raw),
     plans: plans.map((p) => ({
       id: p.id as number,
       name: (p.name as string) ?? '',
@@ -1144,6 +1185,7 @@ export function normalizeQuote(raw: Raw): SubscriptionQuote {
     // Left out by an older API: "unknown" is not "free".
     ...(raw.card_fee != null ? { card_fee: toNumber(raw.card_fee) } : {}),
     ...(raw.card_total != null ? { card_total: toNumber(raw.card_total) } : {}),
+    ...pricingField(raw),
     boxes: ((raw.boxes as Raw[] | null) ?? []).map(normalizeMealBox),
     schedule: ((raw.schedule as Raw[] | null) ?? []).map((day) => ({
       date: (day.date as string) ?? '',

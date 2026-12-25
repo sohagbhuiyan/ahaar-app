@@ -12,6 +12,7 @@ import {
   ExtraOrderSheet,
   FoodImage,
   GuestOrderSheet,
+  MealExtras,
   LiveStatusPill,
   MealSwapSheet,
   OfflineBanner,
@@ -26,7 +27,7 @@ import {
   Skeleton,
   SkeletonText,
 } from '@/components/ui';
-import type { Delivery, DeliveryItem, Subscription } from '@/lib/api/types/subscription';
+import type { Delivery, DeliveryItem, Subscription, ExtraDelivery } from '@/lib/api/types/subscription';
 import {
   buildDeliveryWeeks,
   dayOfMonth,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/deliveries';
 import {
   useCurrentSubscription,
+  useExtraOptions,
   useIsSignedIn,
   useSubscriptionDeliveries,
 } from '@/lib/query/hooks';
@@ -79,6 +81,9 @@ export default function DeliveriesScreen() {
     error,
     refetch,
   } = useSubscriptionDeliveries(subscription?.id);
+
+  // Payment state of the extras on upcoming meals, with cancel while it lasts.
+  const { data: extraOptions } = useExtraOptions(subscription?.id, subscription?.status === 'active');
 
   const storedDate = useUIStore((s) => s.selectedDeliveryDate);
   const setSelectedDate = useUIStore((s) => s.setSelectedDeliveryDate);
@@ -198,6 +203,7 @@ export default function DeliveriesScreen() {
                 date={selectedDate}
                 today={today}
                 meals={meals}
+                extraMeals={extraOptions?.deliveries}
                 onSwap={setSwapFor}
                 onOrderExtra={setExtraFor}
                 onOrderGuest={setGuestFor}
@@ -230,6 +236,7 @@ export default function DeliveriesScreen() {
         <ExtraOrderSheet
           open
           onClose={() => setExtraFor(null)}
+          subscriptionId={subscription.id}
           deliveryId={extraFor.id}
           beforeCutoff={extraFor.before_cutoff}
           onPlaced={(order) =>
@@ -342,6 +349,7 @@ function DayTimeline({
   date,
   today,
   meals,
+  extraMeals,
   onSwap,
   onOrderExtra,
   onOrderGuest,
@@ -349,6 +357,7 @@ function DayTimeline({
   date: string;
   today: string;
   meals: Delivery[];
+  extraMeals?: ExtraDelivery[];
   onSwap: (meal: Delivery) => void;
   onOrderExtra: (meal: Delivery) => void;
   onOrderGuest: (meal: Delivery) => void;
@@ -392,19 +401,26 @@ function DayTimeline({
           </View>
         </Card>
       ) : (
-        meals.map((meal, index) => (
-          <MealSlot
-            key={meal.id}
-            delivery={meal}
-            last={index === meals.length - 1}
-            onSwap={() => onSwap(meal)}
-            onOrderExtra={() => onOrderExtra(meal)}
-            onOrderGuest={() => onOrderGuest(meal)}
-            onTrack={() =>
-              router.push({ pathname: '/deliveries/[id]', params: { id: String(meal.id) } })
-            }
-          />
-        ))
+        meals.map((meal, index) => {
+          const paid = extraMeals?.find((m) => m.delivery_id === meal.id);
+          return (
+            <View key={meal.id}>
+              <MealSlot
+                delivery={meal}
+                last={index === meals.length - 1}
+                onSwap={() => onSwap(meal)}
+                onOrderExtra={() => onOrderExtra(meal)}
+                onOrderGuest={() => onOrderGuest(meal)}
+                onTrack={() =>
+                  router.push({ pathname: '/deliveries/[id]', params: { id: String(meal.id) } })
+                }
+              />
+              {paid ? (
+                <MealExtras extras={paid.extras} className="mb-4" />
+              ) : null}
+            </View>
+          );
+        })
       )}
     </Animated.View>
   );

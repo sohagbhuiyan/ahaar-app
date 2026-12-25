@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { PriceBreakdown } from '@/components/shared/PriceBreakdown';
 import { AnimatedAmount } from '@/components/ui';
+import type { Breakdown } from '@/lib/api/types/pricing';
 import { formatMoney } from '@/lib/utils';
 
 interface Props {
@@ -14,14 +16,28 @@ interface Props {
   total: number;
   /** Prefix for the test ids. */
   testID: string;
+  /** The server's full breakdown for the chosen method and address. */
+  breakdown?: Breakdown | null;
+  /** Said under the price when there is no breakdown yet. */
+  note?: string;
 }
 
 /**
  * The last line before paying: what is charged now. Paying by card adds the
  * processing fee as a line of its own; any other method shows the plain price.
  */
-export function ChargeSummary({ price, fee, total, testID }: Props) {
+export function ChargeSummary({ price, fee, total, testID, breakdown, note }: Props) {
   const { t } = useTranslation();
+  if (breakdown) {
+    return (
+      <PriceBreakdown
+        breakdown={breakdown}
+        itemsLabel={t('builder.checkout.planPrice')}
+        testID={testID}
+        className="mb-3"
+      />
+    );
+  }
   return (
     <View className="mb-3">
       {fee > 0 ? (
@@ -34,6 +50,11 @@ export function ChargeSummary({ price, fee, total, testID }: Props) {
           <Line label={t('ordering.cart.cardFee')} value={formatMoney(fee)} />
           <Text className="text-xs text-text-muted">{t('builder.checkout.cardFeeNote')}</Text>
         </Animated.View>
+      ) : null}
+      {note ? (
+        <Text testID={`${testID}-note`} className="mb-1 text-xs text-text-muted">
+          {note}
+        </Text>
       ) : null}
       <View accessibilityLiveRegion="polite" className="flex-row items-center justify-between">
         <Text className="text-base font-bold text-text-primary">{t('ordering.total')}</Text>

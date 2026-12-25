@@ -290,12 +290,10 @@ export default function OrderDetailScreen() {
               label={t('ordering.subtotal')}
               value={formatMoney(order.subtotal)}
             />
-            {order.delivery_fee > 0 ? (
-              <Row
-                label={t('ordering.orderDetail.deliveryFee')}
-                value={formatMoney(order.delivery_fee)}
-              />
-            ) : null}
+            <Row
+              label={t('ordering.orderDetail.deliveryFee')}
+              value={order.delivery_fee > 0 ? formatMoney(order.delivery_fee) : t('ordering.cart.free')}
+            />
             {(order.payment_fee ?? 0) > 0 ? (
               <Row
                 label={t('ordering.orderDetail.paymentFee')}
@@ -303,7 +301,13 @@ export default function OrderDetailScreen() {
               />
             ) : null}
             <Row
-              label={t('ordering.taxIncluded')}
+              label={
+                order.tax_rate
+                  ? t(order.tax_included === false ? 'ordering.pricing.vat' : 'ordering.pricing.vatIncluded', {
+                      rate: order.tax_rate,
+                    })
+                  : t('ordering.taxIncluded')
+              }
               value={formatMoney(order.tax_amount)}
             />
             <Separator className="my-3" />

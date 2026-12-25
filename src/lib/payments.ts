@@ -151,7 +151,7 @@ export const PAYMENT_RETURN_URL = 'ahaarapp://payment-result';
 /** Which ways to pay a checkout offers. Card is Moyasar; cash and bKash/Nagad as before. */
 export type PayMethod = 'card' | 'cash' | 'manual';
 
-/** The screens that take a payment method. Extras and guest orders never offer cash. */
+/** The screens that take a payment method. Guest portions never offer cash. */
 export type PayProduct = 'order' | 'subscription' | 'extra' | 'guest';
 
 export interface PaymentOption {
@@ -178,7 +178,7 @@ export interface PaymentOptionInput {
  * The payment options a product screen should show, in display order.
  *
  * Card only when Moyasar is enabled; cash only where the API takes it (menu
- * orders and plans, never extras or guest portions) and the amount is within
+ * orders, extras and plans, never guest portions) and the amount is within
  * the ceiling; bKash / Nagad only where the API offers it for that product.
  * An option that is switched off is left out entirely; one that exists but
  * cannot be chosen right now (cash over the ceiling, or paused) is kept and
@@ -210,7 +210,9 @@ export function paymentOptions({
   }
 
   const cashAvailableForProduct =
-    product === 'order' || (product === 'subscription' && methods.cash?.subscriptions);
+    product === 'order' ||
+    product === 'extra' ||
+    (product === 'subscription' && methods.cash?.subscriptions);
   if (methods.cash?.enabled && cashAvailableForProduct) {
     const overCap = cashOverLimit;
     options.push({
@@ -220,7 +222,9 @@ export function paymentOptions({
         ? i18n.t('dues.cashRestricted')
         : overCap
           ? i18n.t('ordering.cod.overCap', { amount: formatMoney(CASH_MAX_AMOUNT) })
-          : i18n.t('ordering.cod.payAmount', { amount: formatMoney(amount) }),
+          : product === 'extra'
+            ? i18n.t(amount > 0 ? 'ordering.cod.payExtra' : 'ordering.cod.pay', { amount: formatMoney(amount) })
+            : i18n.t('ordering.cod.payAmount', { amount: formatMoney(amount) }),
       disabled: overCap || cashRestricted,
     });
   }
@@ -230,7 +234,11 @@ export function paymentOptions({
       method: 'manual',
       label: i18n.t('ordering.manual.label', { method: methods.manual.label }),
       description: i18n.t(
-        product === 'subscription' ? 'ordering.manual.hintSubscription' : 'ordering.manual.hint',
+        product === 'subscription'
+          ? 'ordering.manual.hintSubscription'
+          : product === 'extra' || product === 'guest'
+            ? 'ordering.manual.hintExtras'
+            : 'ordering.manual.hint',
       ),
       disabled: false,
     });
@@ -261,7 +269,7 @@ export function effectiveMethod(
 /**
  * The `gateway` field for a checkout body, or `undefined` to send none.
  *
- * Cash on an extra or guest order is refused here rather than sent, because
+ * Cash on a guest order is refused here rather than sent, because
  * the API refuses it there and the customer would otherwise see a 422 for a
  * choice the screen never offered.
  */
@@ -270,9 +278,8 @@ export function checkoutGateway(
   product: PayProduct,
 ): PaymentGateway | undefined {
   if (method === null) return undefined;
-  const extra = product === 'extra' || product === 'guest';
   if (method === 'cash') {
-    if (extra) throw new Error(`Cash on delivery is not available for ${product} orders.`);
+    if (product === 'guest') throw new Error(`Cash on delivery is not available for ${product} orders.`);
     return CASH_GATEWAY;
   }
   if (method === 'manual') return MANUAL_GATEWAY;

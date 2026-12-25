@@ -87,6 +87,7 @@ const mockSubscription = {
 jest.mock('@/lib/query/hooks', () => ({
   ...jest.requireActual('@/lib/query/hooks'),
   useIsSignedIn: () => true,
+  useExtraOptions: () => ({ data: undefined }),
   useCurrentSubscription: () => ({ data: mockSubscription, isLoading: false }),
   useSubscriptionDeliveries: () => ({
     data: mockDeliveries,
