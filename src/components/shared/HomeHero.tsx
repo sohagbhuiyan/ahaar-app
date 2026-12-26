@@ -41,7 +41,6 @@ const DEFAULTS = {
   secondaryCtaUrl: '/plans',
   phone: '+966500000000',
   whatsapp: '966500000000',
-  ratingValue: '4.9 / 5',
   stats: [
     { value: '120K+', label: 'home.hero.stats.mealsDelivered' },
     { value: '4.9', label: 'home.hero.stats.averageRating' },
@@ -98,8 +97,9 @@ export function HomeHero({ content, className }: Props) {
   const phoneLink = telHref(phone);
   const whatsapp = whatsappHref(cmsText(content?.whatsapp, DEFAULTS.whatsapp));
 
-  const ratingValue = cmsText(content?.rating_value, DEFAULTS.ratingValue);
-  const ratingCaption = cmsText(content?.rating_caption, t('home.hero.ratingCaption'));
+  // No built-in rating: the badge is a claim, so only the admin can put it there.
+  const ratingValue = content?.rating_value?.trim();
+  const ratingCaption = content?.rating_caption?.trim();
 
   // An admin can clear the stat band on purpose: an empty array hides it, which
   // is why this is `??` on the array and not a length check.
