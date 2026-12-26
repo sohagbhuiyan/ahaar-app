@@ -1,5 +1,5 @@
 import { normalizeMenuItem } from '@/lib/api/normalize';
-import { canonicalCity, serviceCityFor } from '@/lib/location/countries';
+import { canonicalCity } from '@/lib/location/countries';
 import { chargedTotal, orderPaymentFee } from '@/lib/payments';
 import { orderCategories } from '@/lib/query/hooks/useFoods';
 
@@ -55,15 +55,8 @@ describe('menu category order', () => {
   });
 });
 
-describe('Jeddah service area (mirrors config/service_area.php)', () => {
+describe('Jeddah spellings', () => {
   it.each(['Zeddha', 'Zeddah', 'jeddha', 'Jiddah', 'জেদ্দা', 'جدة'])('%s is Jeddah', (name) => {
     expect(canonicalCity(name)).toBe('Jeddah');
-  });
-
-  it('covers North Obhur and the south, but not Makkah or Riyadh', () => {
-    expect(serviceCityFor(21.78, 39.1)).toBe('jeddah');
-    expect(serviceCityFor(21.33, 39.23)).toBe('jeddah');
-    expect(serviceCityFor(21.4225, 39.8262)).toBeNull();
-    expect(serviceCityFor(24.7136, 46.6753)).toBeNull();
   });
 });

@@ -183,6 +183,10 @@ export interface Plan {
   subscription_type?: string | null;
   /** Put together by a customer; never listed for others. */
   is_custom?: boolean;
+  /** Announced, with its food, but not sold yet. */
+  coming_soon?: boolean;
+  /** False: shown, but it cannot be subscribed to. */
+  available?: boolean;
   /** Detail endpoint only. Empty on a plan that still has a dish menu. */
   box_menu?: PlanBoxDay[];
   /**
@@ -225,6 +229,10 @@ export interface Address {
   line2: string | null;
   /** District / neighbourhood — "Al Olaya". Optional. */
   area: string | null;
+  /** The district from Ahaar's list the server placed it in. */
+  district_id?: number | null;
+  /** Why no order can go here; null when it is served. */
+  unavailable_reason?: string | null;
   /** Optional: GPS lookups often come back without one. */
   postal_code: string | null;
   city: string | null;

@@ -125,7 +125,13 @@
       "cityRequired": "শহরের নাম দিতে হবে",
       "additionalNumber": "অতিরিক্ত নম্বর ৪ অঙ্কের হতে হবে",
       "shortAddress": "৪টি অক্ষর ও ৪টি অঙ্ক, যেমন: RRRD2929"
-    }
+    },
+    "chooseCity": "শহর খুঁজে বেছে নিন",
+    "chooseDistrict": "এলাকা খুঁজে বেছে নিন",
+    "search": "খুঁজুন",
+    "noMatch": "কিছু মেলেনি",
+    "typeToNarrow": "আরও দেখতে লিখুন",
+    "unavailableIn": "{{place}}-এ এই মুহূর্তে AHAAR সেবা নেই। আমাদের সেবা এলাকার ঠিকানা বেছে নিন।"
   },
   "position": {
     "defaultHint": "ম্যাপে আমাকে খুঁজে নিন",

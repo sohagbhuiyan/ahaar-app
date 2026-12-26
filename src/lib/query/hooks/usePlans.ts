@@ -6,6 +6,7 @@
  * bytes back. A foreground refetch (via `focusManager`) still catches an
  * admin's price change within one app switch.
  */
+import { planUnavailable } from '@/lib/plans';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as plansApi from '../../api/endpoints/plans';
@@ -63,7 +64,9 @@ export function useFeaturedPlanId() {
     queryKey: queryKeys.plans.list(),
     queryFn: plansApi.getPlans,
     staleTime: CATALOGUE_STALE_MS,
-    select: (plans: Plan[]): number | null => {
+    select: (all: Plan[]): number | null => {
+      // Never promote a plan nobody can subscribe to.
+      const plans = all.filter((p) => !planUnavailable(p));
       if (plans.length === 0) return null;
       const weekly = plans.find((p) => p.duration_days === 7);
       if (weekly) return weekly.id;

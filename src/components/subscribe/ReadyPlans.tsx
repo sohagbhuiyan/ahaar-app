@@ -9,6 +9,7 @@ import { ErrorState, SkeletonCard, StaggerItem } from '@/components/ui';
 import type { MatchesQuery } from '@/lib/api/endpoints/builder';
 import type { Plan } from '@/lib/api/types/catalog';
 import { useBuilderMatches, useFeaturedPlanId, usePlans } from '@/lib/query/hooks';
+import { planUnavailable } from '@/lib/plans';
 import { searchList } from '@/lib/search';
 import { useCartStore } from '@/lib/store';
 
@@ -63,9 +64,9 @@ export function ReadyPlans({ query }: { query: MatchesQuery }) {
   const searchable = total >= SEARCH_FROM;
   const rows = searchList(suited.data.plans, searchable ? term : '', fieldsOf);
   const rest = searchList(unsuited, searchable ? term : '', fieldsOf);
-  // Without meals yet, or without boxes to choose from: nothing to do with allergies.
+  // Coming soon, or without food to choose from yet: nothing to do with allergies.
   const notReady = rest.filter(
-    (plan) => query.avoid_allergens.length === 0 || plan.slots?.length === 0,
+    (plan) => planUnavailable(plan) || query.avoid_allergens.length === 0,
   );
   const conflicts = rest.filter((plan) => !notReady.includes(plan));
   if (total === 0) return null;

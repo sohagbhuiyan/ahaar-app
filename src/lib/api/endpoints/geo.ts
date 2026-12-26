@@ -15,6 +15,7 @@ import {
 import { apiClient, unwrap } from '../client';
 import { isApiError, type ApiEnvelope } from '../types/common';
 import type { GeoConfig, GeoPlace, PlaceSuggestion } from '../types/geo';
+import type { ServiceAreaCheck } from '../types/locations';
 
 interface LookupOptions {
   lang?: string;
@@ -118,4 +119,18 @@ export async function getPlace(
 /** Test seam — forget that the API was found without `/geo`. */
 export function resetGeoApiForTests(): void {
   apiHasGeo = true;
+}
+
+/** GET /geo/service-area — null when the API cannot answer: saving the address asks again. */
+export async function getServiceArea(lat: number, lng: number, signal?: AbortSignal): Promise<ServiceAreaCheck | null> {
+  try {
+    const { data } = await apiClient.get<ApiEnvelope<ServiceAreaCheck>>('/geo/service-area', {
+      params: { lat, lng },
+      signal,
+      timeout: 10_000,
+    });
+    return unwrap(data);
+  } catch {
+    return null;
+  }
 }

@@ -248,6 +248,9 @@ export function normalizePlan(raw: Raw): Plan {
     currency: (raw.currency as string) ?? FALLBACK_CURRENCY,
     subscription_type: (raw.subscription_type as string | null) ?? null,
     is_custom: raw.is_custom === true,
+    coming_soon: raw.coming_soon === true,
+    // An API that does not say is taken as available.
+    available: typeof raw.available === 'boolean' ? raw.available : undefined,
     box_menu: Array.isArray(raw.box_menu) ? (raw.box_menu as Raw[]).map(normalizePlanBoxDay) : undefined,
     slots: Array.isArray(slots) ? slots.map(normalizePlanSlot) : undefined,
     schedule: Array.isArray(schedule) ? schedule.map(normalizeScheduleDay) : undefined,
@@ -376,6 +379,8 @@ export function normalizeAddress(raw: Raw): Address {
   return {
     id: raw.id as number,
     ...addressFields(raw),
+    district_id: toNullableNumber(raw.district_id),
+    unavailable_reason: (raw.unavailable_reason as string | null) ?? null,
     is_default: Boolean(raw.is_default),
   };
 }

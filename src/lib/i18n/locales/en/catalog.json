@@ -91,7 +91,10 @@
     },
     "viewMenu": "View menu",
     "selected": "Selected",
-    "choose": "Choose plan"
+    "choose": "Choose plan",
+    "viewFood": "View food",
+    "notAvailable": "Not available yet",
+    "unavailableHint": "You can look at the food. Subscribing and ordering open later."
   },
   "plans": {
     "title": "Meal Plans",

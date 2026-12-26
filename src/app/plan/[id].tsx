@@ -20,6 +20,7 @@ import { DishList } from '@/components/subscribe/BoxOption';
 import type { PlanBoxDay, PlanScheduleDay, PlanScheduleItem } from '@/lib/api/types/catalog';
 import { isNotFound } from '@/lib/api/types/common';
 import { boxSuits } from '@/lib/constants/diet';
+import { planUnavailable } from '@/lib/plans';
 import { usePlan, useProfile } from '@/lib/query/hooks';
 import { slotWindow } from '@/lib/slots';
 import { useCartStore } from '@/lib/store';
@@ -295,11 +296,23 @@ export default function PlanDetailScreen() {
       </ScrollView>
 
       <View className="border-t border-border px-5 pb-6 pt-4">
-        <Button
-          label={t('catalog.planDetail.subscribeWithPrice', { price: formatMoney(plan.price) })}
-          size="lg"
-          onPress={onSubscribe}
-        />
+        {planUnavailable(plan) ? (
+          // The food stays on show above; nothing here can be ordered yet.
+          <View testID="plan-unavailable" className="rounded-2xl bg-warning-soft px-4 py-3">
+            <Text className="text-center text-sm font-bold text-text-primary">
+              {plan.coming_soon ? t('common.states.comingSoon') : t('catalog.plan.notAvailable')}
+            </Text>
+            <Text className="mt-0.5 text-center text-xs text-text-muted">
+              {t('catalog.plan.unavailableHint')}
+            </Text>
+          </View>
+        ) : (
+          <Button
+            label={t('catalog.planDetail.subscribeWithPrice', { price: formatMoney(plan.price) })}
+            size="lg"
+            onPress={onSubscribe}
+          />
+        )}
       </View>
     </SafeAreaView>
   );

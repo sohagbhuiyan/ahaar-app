@@ -280,7 +280,7 @@ export default function LocationPickerScreen() {
     setLooking(true);
     try {
       const place = await getPlace(suggestion.place_id, { session: session.current ?? undefined });
-      const result = lookupFromPlace(place, 'search');
+      const result = await lookupFromPlace(place, 'search');
       resolvedPick.current = result;
       setLookup(result);
       setLooking(false);
@@ -419,7 +419,7 @@ export default function LocationPickerScreen() {
               {!served ? (
                 <View testID="not-served" className="mt-3 rounded-2xl bg-warning-soft px-3 py-2.5">
                   <Text className="text-xs text-text-primary">
-                    {t('location.picker.notServed')}
+                    {lookup.message ?? t('location.picker.notServed')}
                   </Text>
                 </View>
               ) : tooFar ? (

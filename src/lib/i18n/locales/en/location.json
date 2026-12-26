@@ -125,7 +125,13 @@
       "cityRequired": "City is required",
       "additionalNumber": "Additional number is 4 digits",
       "shortAddress": "4 letters and 4 digits, e.g. RRRD2929"
-    }
+    },
+    "chooseCity": "Search and choose a city",
+    "chooseDistrict": "Search and choose a district",
+    "search": "Search",
+    "noMatch": "No match",
+    "typeToNarrow": "Type to see more",
+    "unavailableIn": "AHAAR is currently unavailable in {{place}}. Choose an address in an area we serve."
   },
   "position": {
     "defaultHint": "Find me on the map",

@@ -43,6 +43,8 @@ export interface AddressDraft {
   line2: string | null;
   /** District (الحي) in Saudi Arabia, area / thana in Bangladesh. */
   area: string | null;
+  /** The district from Ahaar's list, when one was picked or found from the pin. */
+  district_id?: number | null;
   city: string;
   /** Province / division — "Riyadh Province", "Dhaka Division". */
   region: string | null;
@@ -224,6 +226,7 @@ export function draftFromPlace(place: GeoPlace, source: LocationSource): Address
     ...EMPTY_DRAFT,
     line1: place.line1 ?? '',
     area: place.area,
+    district_id: place.district_id ?? null,
     city: place.city ?? '',
     region: place.region,
     postal_code: place.postal_code,

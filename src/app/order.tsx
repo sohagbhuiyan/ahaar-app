@@ -304,7 +304,7 @@ export default function InstantOrderScreen() {
             // Re-price on screen; the customer confirms the new total.
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
           }
-          if (isApiError(error) && error.reason === 'delivery_unavailable') {
+          if (isApiError(error) && (error.reason === 'delivery_unavailable' || error.reason === 'outside_service_area')) {
             void queryClient.invalidateQueries({ queryKey: CART_PRICING_KEY });
           }
           if (isApiError(error) && error.reason === 'cash_limit') {
@@ -563,7 +563,7 @@ export default function InstantOrderScreen() {
               {undeliverable ? (
                 <View accessibilityRole="alert" className="mb-3 rounded-2xl bg-warning-soft px-4 py-3">
                   <Text testID="order-undeliverable" className="text-xs text-warning">
-                    {t('ordering.pricing.unavailable')}
+                    {priced?.unavailable_message ?? t('ordering.pricing.unavailable')}
                   </Text>
                 </View>
               ) : null}

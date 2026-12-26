@@ -6,6 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Button, Card } from '@/components/ui';
 import type { Plan } from '@/lib/api/types/catalog';
 
+import { planUnavailable } from '@/lib/plans';
 import { colors } from '@/lib/theme';
 import { cn, formatMoney } from '@/lib/utils';
 
@@ -62,17 +63,27 @@ function PlanCardComponent({
   className,
 }: Props) {
   const { t } = useTranslation();
-  const accentKey = featured ? 'primary' : 'secondary';
+  const unavailable = planUnavailable(plan);
+  const accentKey = featured && !unavailable ? 'primary' : 'secondary';
   const accent = ACCENTS[accentKey];
   const perDay = plan.duration_days > 0 ? plan.price / plan.duration_days : 0;
-  const ribbon = featured
+  const ribbon = plan.coming_soon
+    ? t('common.states.comingSoon')
+    : unavailable
+    ? t('catalog.plan.notAvailable')
+    : featured
     ? t('catalog.plan.mostPopular')
     : bestValue
       ? t('catalog.plan.bestValue')
       : null;
 
-  const choose = onSelect ?? onPress;
-  const ctaLabel = selected ? t('catalog.plan.selected') : t('catalog.plan.choose');
+  // A plan that cannot be bought only opens to show its food.
+  const choose = unavailable ? onPress : onSelect ?? onPress;
+  const ctaLabel = unavailable
+    ? t('catalog.plan.viewFood')
+    : selected
+    ? t('catalog.plan.selected')
+    : t('catalog.plan.choose');
 
   return (
     <Card

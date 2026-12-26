@@ -45,6 +45,8 @@ export interface ServerCart {
   pricing?: Pricing | null;
   /** We do not deliver to the address this was priced for. */
   delivery_unavailable?: boolean;
+  /** Why, as the server words it. */
+  unavailable_message?: string | null;
   /** Set by the app: the `address_id` this was priced for (null = the server's default). */
   priced_for?: number | null;
   has_unavailable: boolean;
@@ -99,6 +101,7 @@ export function normalizeCart(raw: Raw | undefined | null): ServerCart {
     ...(raw?.card_fee != null ? { card_fee: num(raw.card_fee), card_total: num(raw.card_total) } : {}),
     ...pricingField(raw ?? {}),
     delivery_unavailable: Boolean(raw?.delivery_unavailable),
+    ...(raw?.unavailable_message ? { unavailable_message: String(raw.unavailable_message) } : {}),
     has_unavailable: Boolean(raw?.has_unavailable),
     cash_limit: raw?.cash_limit != null ? num(raw.cash_limit) : null,
     exceeds_cash_limit: Boolean(raw?.exceeds_cash_limit),

@@ -134,6 +134,7 @@ export function draftToPayload(draft: AddressDraft): Partial<AddressInput> {
     line1: draft.line1.trim(),
     line2: text(draft.line2),
     area: text(draft.area),
+    district_id: draft.district_id ?? undefined,
     postal_code: text(draft.postal_code),
     city: draft.city.trim(),
     // The pin's country, detected when it was chosen; the backend checks the

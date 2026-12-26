@@ -23,6 +23,8 @@ export interface GeoPlace {
   /** "8228 King Fahd Rd" / "House 12, Road 5"; empty when the street is unknown. */
   line1: string;
   area: string | null;
+  /** The district of the pin in Ahaar's list; absent from the OpenStreetMap fallback. */
+  district_id?: number | null;
   city: string | null;
   region: string | null;
   postal_code: string | null;

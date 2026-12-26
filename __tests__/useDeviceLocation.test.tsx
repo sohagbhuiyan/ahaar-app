@@ -8,6 +8,7 @@ import { useDeviceLocation, type DeviceLocationState } from '@/lib/location/useD
 // own geocoder is what these tests exercise unless one says otherwise.
 jest.mock('@/lib/api/endpoints/geo', () => ({
   reverseGeocode: jest.fn(() => Promise.reject(new Error('offline'))),
+  getServiceArea: jest.fn(() => Promise.resolve(null)),
 }));
 const geo = geoApi as jest.Mocked<typeof geoApi>;
 

@@ -18,7 +18,9 @@ type Raw = Record<string, unknown>;
 
 /** GET /plans */
 export async function getPlans(): Promise<Plan[]> {
-  const { data } = await apiClient.get<ApiEnvelope<Raw[]>>("/plans");
+  const { data } = await apiClient.get<ApiEnvelope<Raw[]>>("/plans", {
+    params: { include_coming_soon: 1 },
+  });
   return normalizeList(unwrap(data), normalizePlan);
 }
 

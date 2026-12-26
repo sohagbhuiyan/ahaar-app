@@ -125,7 +125,13 @@
       "cityRequired": "المدينة مطلوبة",
       "additionalNumber": "الرقم الإضافي يتكون من 4 أرقام",
       "shortAddress": "4 حروف و4 أرقام، مثل: RRRD2929"
-    }
+    },
+    "chooseCity": "ابحث واختر المدينة",
+    "chooseDistrict": "ابحث واختر الحي",
+    "search": "بحث",
+    "noMatch": "لا توجد نتائج",
+    "typeToNarrow": "اكتب لعرض المزيد",
+    "unavailableIn": "آهار غير متوفر حاليًا في {{place}}. اختر عنوانًا في منطقة نخدمها."
   },
   "position": {
     "defaultHint": "حدّد مكاني على الخريطة",

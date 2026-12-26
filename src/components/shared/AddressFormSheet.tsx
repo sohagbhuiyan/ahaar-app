@@ -41,6 +41,7 @@ import { draftToPayload } from "@/lib/query/hooks/useLocation";
 import { colors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+import { CityDistrictFields } from "./CityDistrictFields";
 import { CurrentPositionRow } from "./CurrentPositionRow";
 
 /**
@@ -63,6 +64,7 @@ const schema = z
       .optional(),
     city: z.string(),
     area: z.string().optional(),
+    district_id: z.number().nullable().optional(),
     street: z.string().optional(),
     building_number: z.string().optional(),
     line2: z
@@ -159,6 +161,7 @@ const BLANK: FormValues = {
   label: "",
   city: "",
   area: "",
+  district_id: null,
   street: "",
   building_number: "",
   line2: "",
@@ -187,6 +190,7 @@ function toValues(source: Source): FormValues {
     label: source.label ?? "",
     city: source.city ?? "",
     area: source.area ?? "",
+    district_id: source.district_id ?? null,
     street,
     building_number,
     line2: source.line2 ?? "",
@@ -227,6 +231,7 @@ function toDraft(
     line1: composeStreetLine(country, building, values.street),
     line2: text(values.line2),
     area: cleanDistrict(values.area),
+    district_id: values.district_id ?? null,
     city: canonicalCity(values.city),
     region: opened?.region ?? null,
     postal_code: normalizeNumber(values.postal_code) || null,
@@ -317,7 +322,7 @@ export function AddressFormSheet({
   const pending = create.isPending || update.isPending || submitDraft.isPending;
   const error = submitDraft.error ?? create.error ?? update.error;
 
-  const { control, handleSubmit, reset } = useForm<FormValues>({
+  const { control, handleSubmit, reset, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: BLANK,
   });
@@ -540,17 +545,18 @@ export function AddressFormSheet({
           )}
         />
 
-        <Field
+        <CityDistrictFields
           control={control}
-          name="city"
-          label={labels.city}
-          hint={labels.cityHint}
-        />
-        <Field
-          control={control}
-          name="area"
-          label={labels.area}
-          hint={labels.areaHint}
+          setValue={setValue}
+          active={open}
+          cityLabel={labels.city}
+          areaLabel={labels.area}
+          cityInput={
+            <Field control={control} name="city" label={labels.city} hint={labels.cityHint} />
+          }
+          areaInput={
+            <Field control={control} name="area" label={labels.area} hint={labels.areaHint} />
+          }
         />
         <Field
           control={control}
@@ -687,7 +693,7 @@ function Field({
   ...inputProps
 }: {
   control: FormControl;
-  name: Exclude<keyof FormValues, "country" | "pinned">;
+  name: Exclude<keyof FormValues, "country" | "pinned" | "district_id">;
   label: string;
   hint?: string;
   containerClassName?: string;

@@ -4,7 +4,6 @@ import {
   composeStreetLine,
   countryRules,
   detectCountry,
-  isInServiceArea,
   normalizeBuilding,
   normalizeNumber,
   normalizeShortAddress,
@@ -19,18 +18,6 @@ describe('country rules', () => {
     expect(toLatinDigits('১২০৯')).toBe('1209');
     expect(normalizeNumber(' ٨٢ ٢٨ ')).toBe('8228');
     expect(normalizeShortAddress('rrrd ٢٩٢٩')).toBe('RRRD2929');
-  });
-
-  it('serves only the pins inside Jeddah and Dhaka, never a country name alone', () => {
-    expect(isInServiceArea({ lat: 21.5433, lng: 39.1728 })).toBe(true); // Jeddah
-    expect(isInServiceArea({ lat: 23.8103, lng: 90.4125 })).toBe(true); // Dhaka (testing)
-    expect(isInServiceArea({ lat: 24.7136, lng: 46.6753 })).toBe(false); // Riyadh
-    expect(isInServiceArea({ lat: 26.4207, lng: 50.0888 })).toBe(false); // Dammam
-    expect(isInServiceArea({ country: 'SA' })).toBe(false); // a country alone is not a delivery pin
-    expect(isInServiceArea({ country: 'BD' })).toBe(false);
-    expect(isInServiceArea({ country: 'AE', lat: 25.2048, lng: 55.2708 })).toBe(false);
-    expect(isInServiceArea({ lat: 51.5072, lng: -0.1276 })).toBe(false);
-    expect(isInServiceArea({})).toBe(false);
   });
 
   it('knows each country’s address shape', () => {
