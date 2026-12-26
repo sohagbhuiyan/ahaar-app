@@ -363,7 +363,7 @@ export default function SubscriptionDetailScreen() {
                   value={
                     (subscription.delivery_fee ?? 0) > 0
                       ? formatMoney(subscription.delivery_fee)
-                      : t('ordering.cart.free')
+                      : t('ordering.pricing.included')
                   }
                 />
                 {subscription.payment_fee > 0 ? (

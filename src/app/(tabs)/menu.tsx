@@ -571,7 +571,7 @@ function BrandFooter() {
 
   return (
     <View className="mt-10 items-center px-8">
-      <AhaarLogo height={44} />
+      <AhaarLogo height={56} />
       <Text className="mt-2 text-xs font-semibold text-text-muted">
         {t("profile.accountTab.tagline")}
       </Text>

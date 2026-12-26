@@ -34,10 +34,10 @@ const PLATE_SIZE = 220;
  * disc on the brand-orange field rather than straight on it.
  */
 const ART_FRACTION = 0.58;
-/** The "A" mark, trimmed to its artwork (491 × 448) — the same file the plate is baked from. */
+/** The "A" mark, trimmed to its artwork (491 × 510) — the same file the plate is baked from. */
 const MARK = require('@/assets/images/brand/ahaar-mark.png');
 const MARK_WIDTH = Math.round(PLATE_SIZE * ART_FRACTION);
-const MARK_HEIGHT = Math.round((MARK_WIDTH * 448) / 491);
+const MARK_HEIGHT = Math.round((MARK_WIDTH * 510) / 491);
 const LIFT = 36;
 const RING_SIZE = 300;
 const BAR_WIDTH = 132;

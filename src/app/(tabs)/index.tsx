@@ -416,7 +416,7 @@ export default function HomeScreen() {
         testID="home-header"
         className="h-14 flex-row items-center gap-2 border-b border-border bg-surface pl-4 pr-3"
       >
-        <AhaarLogo height={36} />
+        <AhaarLogo height={46} />
         <View className="flex-1" />
         <CartButton />
         <LanguageSwitcher />

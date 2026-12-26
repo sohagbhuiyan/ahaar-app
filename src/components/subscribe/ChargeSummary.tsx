@@ -35,6 +35,7 @@ export function ChargeSummary({ price, fee, total, testID, breakdown, note }: Pr
         itemsLabel={t('builder.checkout.planPrice')}
         testID={testID}
         className="mb-3"
+        deliveryIncluded
       />
     );
   }

@@ -229,7 +229,7 @@ export default function OnboardingScreen() {
         {/* 32, not the header's usual 26: this mark carries a "FOOD CATERING"
             line under the wordmark, which turns to mush much below this. */}
         <View className="rounded-2xl bg-surface px-3 py-1.5" style={CARD_SHADOW}>
-          <AhaarLogo height={32} />
+          <AhaarLogo height={42} />
         </View>
 
         <View className="flex-row items-center gap-2">

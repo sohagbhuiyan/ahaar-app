@@ -90,7 +90,7 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.duration(500)} className="items-center">
-            <AhaarLogo height={88} />
+            <AhaarLogo height={112} />
           </Animated.View>
 
           <Animated.View

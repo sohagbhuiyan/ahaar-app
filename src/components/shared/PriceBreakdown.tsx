@@ -11,13 +11,21 @@ interface Props {
   /** Prefix for the test ids. */
   testID: string;
   className?: string;
+  /** A subscription plan: delivery is already in its price. */
+  deliveryIncluded?: boolean;
 }
 
 /**
  * The one breakdown every checkout shows: price, delivery, card fee, VAT, total.
  * Every figure is the server's.
  */
-export function PriceBreakdown({ breakdown: b, itemsLabel, testID, className }: Props) {
+export function PriceBreakdown({
+  breakdown: b,
+  itemsLabel,
+  testID,
+  className,
+  deliveryIncluded,
+}: Props) {
   const { t } = useTranslation();
   return (
     <View testID={`${testID}-breakdown`} className={className}>
@@ -26,7 +34,11 @@ export function PriceBreakdown({ breakdown: b, itemsLabel, testID, className }: 
         <Line
           testID={`${testID}-delivery`}
           label={t('ordering.pricing.delivery')}
-          value={b.delivery_fee > 0 ? formatMoney(b.delivery_fee) : t('ordering.cart.free')}
+          value={
+            b.delivery_fee > 0
+              ? formatMoney(b.delivery_fee)
+              : t(deliveryIncluded ? 'ordering.pricing.included' : 'ordering.cart.free')
+          }
         />
         {b.card_fee > 0 ? (
           <Line testID={`${testID}-fee`} label={t('ordering.cart.cardFee')} value={formatMoney(b.card_fee)} />

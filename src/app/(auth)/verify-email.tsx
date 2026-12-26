@@ -208,7 +208,7 @@ export default function VerifyEmailScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.duration(500)} className="mb-8 items-center">
-            <AhaarLogo height={64} />
+            <AhaarLogo height={84} />
             <Text className="mt-5 text-center text-3xl font-bold text-text-primary">
               {t('auth.verify.title')}
             </Text>

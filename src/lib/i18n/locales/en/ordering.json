@@ -320,6 +320,7 @@
     "vat": "VAT ({{rate}}%)",
     "later": "Delivery, card fee and VAT are calculated at checkout.",
     "unavailable": "We don't deliver to this address yet. Choose another address.",
-    "working": "Working out the price…"
+    "working": "Working out the price…",
+    "included": "Included"
   }
 }
