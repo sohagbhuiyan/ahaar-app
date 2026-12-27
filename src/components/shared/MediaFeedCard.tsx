@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Card, SkeletonText } from '@/components/ui';
@@ -12,6 +11,7 @@ import { cn } from '@/lib/utils';
 
 import { commentCountLabel } from './MediaVideoCard';
 import { formatDuration, PlayBadge } from './VideoPlayer';
+import { SizedImage } from './SizedImage';
 
 /** How many of the newest comments a feed card previews. */
 const PREVIEW_COUNT = 2;
@@ -67,8 +67,9 @@ function MediaFeedCardComponent({ video, onPlay, onOpenComments }: Props) {
       >
         <View className="aspect-video w-full items-center justify-center bg-brand-900">
           {video.poster_url ? (
-            <Image
-              source={{ uri: video.poster_url }}
+            <SizedImage
+              uri={video.poster_url}
+              width={1080}
               placeholder={{ blurhash: FOOD_BLURHASH }}
               contentFit="cover"
               transition={200}

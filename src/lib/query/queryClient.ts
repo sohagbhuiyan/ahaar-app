@@ -59,7 +59,8 @@ function shouldRetry(failureCount: number, error: unknown): boolean {
 
 /** Exponential backoff, capped so a slow network never stalls a screen. */
 function retryDelay(attemptIndex: number): number {
-  return Math.min(1000 * 2 ** attemptIndex, 15_000);
+  // Not at the same moment on every phone: a busy server gets room to recover.
+  return Math.min(1000 * 2 ** attemptIndex, 15_000) * (0.75 + Math.random() * 0.5);
 }
 
 export function makeQueryClient(): QueryClient {

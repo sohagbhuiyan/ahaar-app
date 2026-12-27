@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +26,7 @@ import {
 import { FOOD_BLURHASH } from '@/lib/constants/images';
 import { colors, shadows } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { SizedImage } from './SizedImage';
 
 /**
  * The copy the website's hero ships with, kept word for word so a customer who
@@ -124,8 +124,9 @@ export function HomeHero({ content, className }: Props) {
             <Rect width="100%" height="100%" fill="url(#heroPhotoWarm)" />
           </Svg>
         </View>
-        <Image
-          source={{ uri: image }}
+        <SizedImage
+          uri={image}
+          width={1080}
           placeholder={{ blurhash: FOOD_BLURHASH }}
           contentFit="cover"
           transition={250}

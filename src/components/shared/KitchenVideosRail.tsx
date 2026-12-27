@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,6 +11,7 @@ import { formatRelativeTime } from '@/lib/utils';
 
 import { commentCountLabel, MediaVideoCard } from './MediaVideoCard';
 import { formatDuration, PlayBadge } from './VideoPlayer';
+import { SizedImage } from './SizedImage';
 
 interface Props {
   /** Small brand-coloured label above the title. */
@@ -130,8 +130,9 @@ function FeaturedVideo({ video, onPress }: { video: MediaVideo; onPress: () => v
     >
       <View className="aspect-video w-full items-center justify-center">
         {video.poster_url ? (
-          <Image
-            source={{ uri: video.poster_url }}
+          <SizedImage
+            uri={video.poster_url}
+            width={640}
             placeholder={{ blurhash: FOOD_BLURHASH }}
             contentFit="cover"
             transition={250}
@@ -189,8 +190,9 @@ function MediaVideoRow({ video, onPress }: { video: MediaVideo; onPress: () => v
         style={{ aspectRatio: 16 / 9 }}
       >
         {video.poster_url ? (
-          <Image
-            source={{ uri: video.poster_url }}
+          <SizedImage
+            uri={video.poster_url}
+            width={640}
             placeholder={{ blurhash: FOOD_BLURHASH }}
             contentFit="cover"
             transition={200}

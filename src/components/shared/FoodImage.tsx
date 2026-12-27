@@ -1,9 +1,11 @@
 import { memo, useState } from 'react';
-import { Image } from 'expo-image';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { FOOD_BLURHASH } from '@/lib/constants/images';
 import { cn } from '@/lib/utils';
+import type { ImageWidth } from '@/lib/sizedImage';
+
+import { SizedImage } from './SizedImage';
 
 type GlyphSize = 'sm' | 'md' | 'lg';
 
@@ -12,6 +14,9 @@ const GLYPH_CLASS: Record<GlyphSize, string> = {
   md: 'text-2xl',
   lg: 'text-5xl',
 };
+
+/** The copy to download: a thumbnail, a card, a full-width picture. */
+const COPY_WIDTH: Record<GlyphSize, ImageWidth> = { sm: 320, md: 640, lg: 1080 };
 
 /** Shapes already seen, so a picture shown again takes its place without a jump. */
 const ratios = new Map<string, number>();
@@ -91,8 +96,9 @@ function FoodImageComponent({
       style={follow && ratio !== undefined ? [style, { aspectRatio: ratio }] : style}
     >
       {src ? (
-        <Image
-          source={{ uri: src }}
+        <SizedImage
+          uri={src}
+          width={COPY_WIDTH[glyphSize]}
           placeholder={{ blurhash: FOOD_BLURHASH }}
           placeholderContentFit="cover"
           contentFit={cover ? 'cover' : 'contain'}

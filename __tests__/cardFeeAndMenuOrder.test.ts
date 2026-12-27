@@ -45,7 +45,7 @@ describe('menu category order', () => {
   });
 
   it('keeps the API order when an older backend sends no sort_order', () => {
-    const list = [{ slug: 'b', name: 'B' }, { slug: 'a', name: 'A' }];
+    const list: { slug: string; name: string; sort_order?: number }[] = [{ slug: 'b', name: 'B' }, { slug: 'a', name: 'A' }];
     expect(orderCategories(list).map((c) => c.slug)).toEqual(['b', 'a']);
   });
 

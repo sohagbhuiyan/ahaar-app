@@ -42,7 +42,7 @@ describe('PlanCard', () => {
     await render(<PlanCard plan={fromApi()} />);
     const image = screen.getByTestId('plan-card-7-photo');
     expect(image.props.contentFit).toBe('contain');
-    expect(image.props.source).toEqual({ uri: 'https://api.ahaar.store/storage/plan/rice.png' });
+    expect(image.props.source).toEqual({ uri: 'https://api.ahaar.store/storage/_sized/1080/plan/rice.png.webp' });
   });
 
   it.each([null, undefined, '', '   '])('omits the description line when it is %p', async (value) => {

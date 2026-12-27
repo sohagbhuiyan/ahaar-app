@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 
 import { Card } from '@/components/ui';
@@ -10,6 +9,7 @@ import { FOOD_BLURHASH } from '@/lib/constants/images';
 import { cn } from '@/lib/utils';
 
 import { PlayBadge, formatDuration } from './VideoPlayer';
+import { SizedImage } from './SizedImage';
 
 /**
  * "No comments yet" / "1 comment" / "12 comments", in the active language.
@@ -39,8 +39,9 @@ function MediaVideoCardComponent({ video, onPress, className }: Props) {
     <Card onPress={() => onPress(video)} className={cn(className)}>
       <View className="aspect-video w-full items-center justify-center bg-brand-50">
         {video.poster_url ? (
-          <Image
-            source={{ uri: video.poster_url }}
+          <SizedImage
+            uri={video.poster_url}
+            width={640}
             placeholder={{ blurhash: FOOD_BLURHASH }}
             contentFit="cover"
             transition={200}

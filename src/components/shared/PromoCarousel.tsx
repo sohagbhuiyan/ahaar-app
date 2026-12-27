@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +18,7 @@ import { shadows } from '@/lib/theme';
 import type { HomeBanner, PromoSectionType } from '@/lib/api/types/home';
 import { BANNER_BLURHASH } from '@/lib/constants/images';
 import { cn } from '@/lib/utils';
+import { SizedImage } from './SizedImage';
 
 /**
  * Card shape per banner slot.
@@ -152,8 +152,9 @@ function PromoCard({
       style={[{ aspectRatio }, shadows.card]}
     >
       {banner.image_url ? (
-        <Image
-          source={{ uri: banner.image_url }}
+        <SizedImage
+          uri={banner.image_url}
+          width={1080}
           placeholder={{ blurhash: BANNER_BLURHASH }}
           contentFit="cover"
           transition={200}

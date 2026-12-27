@@ -1,5 +1,4 @@
 import { useEventListener } from 'expo';
-import { Image } from 'expo-image';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -31,6 +30,7 @@ import { shadows } from '@/lib/theme';
 import type { HomeBanner } from '@/lib/api/types/home';
 import { BANNER_BLURHASH } from '@/lib/constants/images';
 import { useIsOffline } from '@/lib/store';
+import { SizedImage } from './SizedImage';
 
 interface Props {
   banners: HomeBanner[];
@@ -227,9 +227,10 @@ function Slide({
       {/* Always rendered: the picture, or a video's poster underneath its
           player — what stays when the clip is off-screen, offline or broken. */}
       {banner.image_url ? (
-        <Image
+        <SizedImage
           testID={`banner-poster-${banner.id}`}
-          source={{ uri: banner.image_url }}
+          uri={banner.image_url}
+          width={1080}
           placeholder={{ blurhash: BANNER_BLURHASH }}
           contentFit="cover"
           transition={200}

@@ -1,6 +1,6 @@
 # Ahaar customer app: Play Store update (1.0.2 → 1.1.0)
 
-Release guide for the next Play Store upload of `store.ahaar`. Written 2026-12-24 from the repo at commit `3ff0b24` and the EAS build list. First-launch material (listing copy, screenshots, policies) stays in `PLAY_STORE.md`; the 1.0.2 guide is in git history (`git show bd1dd91:new-release.md`).
+Release guide for the next Play Store upload of `store.ahaar`. Written 2026-12-24, updated 2026-12-27 for the performance update, checked against the EAS build list and the live site. First-launch material (listing copy, screenshots, policies) stays in `PLAY_STORE.md`; the 1.0.2 guide is in git history (`git show bd1dd91:new-release.md`).
 
 ## 1. Version numbers
 
@@ -8,21 +8,21 @@ Release guide for the next Play Store upload of `store.ahaar`. Written 2026-12-2
 | --- | --- | --- |
 | `version` (versionName) | `1.0.2` | **`1.1.0`** |
 | `android.versionCode` | `6` | **`7`** |
-| Commit | `bd1dd91` (2026-12-10) | `3ff0b24` or later |
+| Commit | `bd1dd91` (2026-12-10) | the "Release 1.1.0" commit or later |
 
-**`version` = `1.1.0`. Not set yet:** `app.json` and `package.json` still say `1.0.2`. Change both before building.
+**`version` = `1.1.0`**, set in `app.json` and `package.json`.
 
 Why `1.1.0` and not `1.0.3`: customers get a new way to subscribe (Plan Builder), swaps work differently, and there is a card fee. Those are features, not fixes.
 
 **`versionCode` = `7`. Do not write it anywhere; EAS assigns it.** The EAS counter reads 6 today. A failed production build can use up a number, so a retry may become 8. That is fine. Build the AAB before any `production-apk`, or the APK takes 7.
 
-`runtimeVersion` follows `version`, so OTA updates published after this release reach 1.1.0 installs only.
+`runtimeVersion` follows `version`, so OTA updates published from this code reach 1.1.0 installs only. Phones on 1.0.2 keep working but get nothing new until they update from Play. An urgent OTA fix for them must be published from a checkout that still says `1.0.2`.
 
 No native module, permission or config plugin changed since 1.0.2.
 
 ## 2. What changed since 1.0.2
 
-128 files, all JS/TS, translations and tests, in two commits: `fcb6047` and `3ff0b24`.
+All JS/TS, translations and tests. Some of it already reached 1.0.2 phones as an OTA update on 2026-12-26 (city and district addresses, service areas, coming-soon plans).
 
 ### New
 
@@ -35,16 +35,21 @@ No native module, permission or config plugin changed since 1.0.2.
 | Search | In the menu, meal boxes and plans |
 | Coming soon | Meal boxes that are not on sale yet are shown with a label |
 | Plans paid in cash | Shows "Waiting for confirmation", then the amount to have ready for the driver |
+| Extra food | Dishes from the full menu can be added to an upcoming plan meal |
+| City and district | Picked from lists managed in the admin; the delivery charge can depend on the district |
 
 ### Changed
 
 | Area | Before | Now |
 | --- | --- | --- |
 | Meal swap | One dish for another, in the same week | The whole meal with another day. Once per meal |
-| Card payment | No extra cost | 1 SAR card processing fee, shown before paying. Never on cash |
+| Card payment | No extra cost | A card processing fee (1 SAR, set in the admin), shown before paying. Never on cash |
 | Pictures | Cropped to a fixed frame | Shown in full |
 | Address form | | Reworked; the map pin decides whether we deliver there |
 | Menu order | | Categories follow the order set by the server |
+| Speed | Pictures downloaded as uploaded, about 216 kB each | Small copies, 16–75 kB. The original is used when a copy is missing |
+| Busy server | Every phone retried at the same moment | Retries are spread out |
+| Packages | axios 1.19, zod 4.4 | axios 1.23, zod 4.6 (security fixes) |
 
 ### Removed
 
@@ -55,25 +60,24 @@ No native module, permission or config plugin changed since 1.0.2.
 
 ### 3.1 Blockers
 
-- [ ] **Privacy policy page is down.** `https://www.ahaar.store/en/privacy` answers 402 because the website is paused on Vercel until 2027-01-22. Google Play needs a working privacy policy link, and the app links to the website's policies. Get the website back first, or host the policy at another public address and update the link in Play Console.
-- [ ] **No meal boxes on live.** The live API returns no meal boxes on sale, so "build your own" may have nothing to offer. Create active boxes for breakfast, lunch and dinner.
+- [x] Privacy policy and delete-account pages open (checked 2026-12-27; the website is on Netlify now).
+- [ ] **Release the backend first.** The small pictures come from the new backend. The app also works with the old one, but then every picture costs an extra failed request.
+- [ ] **No meal boxes on live** (checked again 2026-12-27). The live API returns no meal boxes on sale, so "build your own" may have nothing to offer. Create active boxes for breakfast, lunch and dinner.
 - [ ] **Food tags on live.** Staff must confirm the ingredients of each dish. Until then its boxes are hidden from customers who avoid any food.
-- [ ] **Dhaka service area.** Dhaka is still `enabled: true` in `src/lib/location/countries.ts`, marked for testing. Turn it off here and in the backend's `config/service_area.php`, or keep it on purpose.
+- [ ] **Dhaka service area.** Cities are switched on and off in the admin (Service areas). Turn Dhaka off there, or keep it on purpose.
 - [ ] **Moyasar live keys** and the return link `ahaarapp://payment-result` confirmed on the production backend.
 
 ### 3.2 Check
 
-- [ ] **"7 Days Plan" and "30 Days Plan"** on live have no menu and cannot be bought. Add menus or switch them off.
-- [ ] **Luxury** has no price, so it shows as "Coming soon". Set a price if it should be on sale.
+- [ ] **The three plans on live** (3, 7 and 30 days): open each one in the app and check that its menu is filled and it can be bought.
 - [ ] **Cash plans:** release the matching rider app before accepting cash plans on live, so drivers can collect the money.
-- [x] Live backend has the endpoints and database changes this app needs (updated 2026-12-24).
+- [ ] Crash reports: set `EXPO_PUBLIC_SENTRY_DSN` in the EAS production environment. Without it crashes are only visible in Play Console.
 
 ### 3.3 Code
 
-- [ ] Set `version` to `1.1.0` in `app.json` and `package.json`
-- [ ] Fix the type error in `__tests__/cardFeeAndMenuOrder.test.ts`. It does not affect the app, but `pnpm verify` stops on it
-- [ ] `pnpm verify` passes (617 tests passed on 2026-12-24)
-- [ ] Working tree clean and pushed; build from `main`
+- [x] Version is `1.1.0` in `app.json` and `package.json`
+- [x] Type check clean, 642 tests pass (2026-12-27). `pnpm lint` still reports one older error in the address form; it does not affect the build
+- [ ] Working tree clean and pushed; build from the release commit
 
 The production build always uses `https://api.ahaar.store/api/v1` from `eas.json`. The test address in `.env.local` is for local work only.
 
@@ -97,6 +101,9 @@ Check the result: version `1.1.0`, versionCode `7`, artifact `.aab`.
 - [ ] Swap a meal with another day; a second swap of the same meal is refused
 - [ ] Pause a day and resume it
 - [ ] Order from the menu by card, saved card and cash
+- [ ] Add a dish to an upcoming plan meal
+- [ ] Scroll the menu on mobile data: pictures appear quickly and look sharp, also on a dish's own page
+- [ ] Switch the internet off and on: the offline strip shows, then the screens catch up
 - [ ] Search in the menu, meal boxes and plans
 - [ ] Repeat the main screens in Arabic (right to left) and Bangla
 - [ ] Update over an installed older version: session, addresses and basket survive
@@ -132,10 +139,11 @@ What's new in 1.1.0
 • Send each meal to a different address
 • Swap a whole meal with another day
 • Pay for a plan in cash
+• Add extra dishes to your plan meals
 • Search the menu, meal boxes and plans
-• See food pictures in full
+• Faster: pictures load with much less data
 
-Card payments now include a 1 SAR processing fee, shown before you pay.
+Card payments include a 1 SAR processing fee, shown before you pay.
 ```
 
 `ar`
@@ -148,8 +156,9 @@ Card payments now include a 1 SAR processing fee, shown before you pay.
 • أرسل كل وجبة إلى عنوان مختلف
 • بدّل وجبة كاملة مع يوم آخر
 • ادفع قيمة الاشتراك نقدًا
+• أضف أطباقًا إضافية إلى وجبات اشتراكك
 • ابحث في القائمة وصناديق الوجبات والاشتراكات
-• شاهد صور الأطباق كاملة
+• أسرع: تُحمَّل الصور باستهلاك أقل للبيانات
 
 تشمل مدفوعات البطاقة الآن رسوم معالجة قدرها 1 ريال، وتظهر قبل الدفع.
 ```
