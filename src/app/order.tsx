@@ -7,6 +7,7 @@ import { toast } from 'sonner-native';
 
 import {
   AddFoodSheet,
+  OrderingNotice,
   AddressFormSheet,
   AddressPicker,
   FoodImage,
@@ -58,7 +59,7 @@ import {
   useProfile,
 } from '@/lib/query/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { orderingClosedStatus, type OrderingStatus } from '@/lib/api/endpoints/ordering';
+import { orderingClosedStatus, orderingState } from '@/lib/api/endpoints/ordering';
 import { useAuthPromptStore, useInstantOrderStore } from '@/lib/store';
 import { formatMoney } from '@/lib/utils';
 import { orderRef } from '@/lib/orderNumber';
@@ -100,8 +101,10 @@ export default function InstantOrderScreen() {
   // The customer's "Empty basket": the account cart has to follow.
   const emptyBasket = useInstantOrderStore((s) => s.emptyBasket);
 
-  const { data: ordering } = useOrderingStatus();
-  const closedNow = !!ordering && !ordering.open;
+  const { data: ordering } = useOrderingStatus({ poll: true });
+  const kinds = { dishes: lines.length > 0, boxes: packageLines.length > 0 };
+  const closedNow = orderingState(ordering, kinds).closed;
+  const dishesOff = orderingState(ordering, { dishes: true, boxes: false }).off;
   // Only readable with a session. Signed out the picker simply shows its empty
   // state, and the order falls back to the account's default address on submit.
   const { data: addresses } = useAddresses();
@@ -481,13 +484,14 @@ export default function InstantOrderScreen() {
             testID="order-add-food"
             label={t('ordering.extras.addFood')}
             variant="outline"
+            disabled={dishesOff}
             onPress={() => setAddFoodOpen(true)}
           />
         </View>
 
         {/* When: ASAP, or closed */}
         <View className="mt-6 px-5">
-          <OrderingNotice status={ordering} />
+          <OrderingNotice status={ordering} kinds={kinds} />
         </View>
 
         {/* Address */}
@@ -709,54 +713,3 @@ function SummaryRow({ label, value, testID }: { label: string; value: string; te
   );
 }
 
-/** "HH:MM" business time → the phone's locale clock. */
-function clockLabel(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
-  try {
-    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
-      new Date(2000, 0, 1, h, m),
-    );
-  } catch {
-    return hhmm;
-  }
-}
-
-/**
- * Replaces the old day + meal-time pickers: menu-item orders are ASAP. Says
- * so while the kitchen is open, and when it opens again while it isn't.
- */
-function OrderingNotice({ status }: { status: OrderingStatus | undefined }) {
-  const { t } = useTranslation();
-  const hours =
-    status && !status.all_day
-      ? t('ordering.order.asap.hours', {
-          open: clockLabel(status.open_time),
-          close: clockLabel(status.close_time),
-        })
-      : null;
-
-  if (!status || status.open) {
-    return (
-      <View testID="order-asap-notice" className="rounded-2xl bg-brand-50 px-4 py-3">
-        <Text className="text-sm font-bold text-text-primary">⚡ {t('ordering.order.asap.asapTitle')}</Text>
-        <Text className="mt-1 text-xs text-text-secondary">{t('ordering.order.asap.asapBody')}</Text>
-        {hours ? <Text className="mt-1 text-xs text-text-muted">{hours}</Text> : null}
-      </View>
-    );
-  }
-
-  const paused = status.reason === 'paused';
-  return (
-    <View testID="order-closed-notice" accessibilityRole="alert" className="rounded-2xl bg-warning-soft px-4 py-3">
-      <Text className="text-sm font-bold text-warning">
-        {paused ? t('ordering.order.asap.pausedTitle') : t('ordering.order.asap.closedTitle')}
-      </Text>
-      <Text className="mt-1 text-xs text-warning">
-        {paused
-          ? t('ordering.order.asap.pausedBody')
-          : t('ordering.order.asap.closedBody', { time: clockLabel(status.open_time) })}
-      </Text>
-      {!paused && hours ? <Text className="mt-1 text-xs text-warning">{hours}</Text> : null}
-    </View>
-  );
-}

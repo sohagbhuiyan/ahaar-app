@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
-import { AllergenLine, FoodImage, MediaGallery, ScreenHeader } from '@/components/shared';
+import { AllergenLine, FoodImage, MediaGallery, OrderingBanner, ScreenHeader } from '@/components/shared';
 import {
   Badge,
   Button,
@@ -18,7 +18,8 @@ import {
 } from '@/components/ui';
 import { isNotFound } from '@/lib/api/types/common';
 import { allergenLabelKey, dietTagLabelKey, humanise } from '@/lib/constants/diet';
-import { useFood } from '@/lib/query/hooks';
+import { orderingState } from '@/lib/api/endpoints/ordering';
+import { useFood, useOrderingStatus } from '@/lib/query/hooks';
 import { useInstantOrderStore } from '@/lib/store';
 import { formatMoney } from '@/lib/utils';
 
@@ -39,6 +40,8 @@ export default function FoodDetailScreen() {
   const lines = useInstantOrderStore((s) => s.lines);
   const addLine = useInstantOrderStore((s) => s.add);
   const setQuantity = useInstantOrderStore((s) => s.setQuantity);
+
+  const { off } = orderingState(useOrderingStatus().data, { dishes: true, boxes: false });
 
   const quantity = item
     ? (lines.find((l) => l.menu_item_id === item.id)?.quantity ?? 0)
@@ -192,6 +195,7 @@ export default function FoodDetailScreen() {
 
       {/* Sticky action bar: the decision this screen exists to support. */}
       <View className="border-t border-border px-5 pb-6 pt-4">
+        <OrderingBanner kinds={{ dishes: true, boxes: false }} className="mb-3" />
         {quantity > 0 ? (
           <View className="flex-row items-center gap-3">
             <View className="flex-row items-center gap-3 rounded-2xl border border-border px-4 py-2">
@@ -212,7 +216,12 @@ export default function FoodDetailScreen() {
             />
           </View>
         ) : (
-          <Button label={t('catalog.addToBasket')} size="lg" onPress={add} />
+          <Button
+            label={off ? t('ordering.order.asap.offShort') : t('catalog.addToBasket')}
+            size="lg"
+            disabled={off}
+            onPress={add}
+          />
         )}
       </View>
     </SafeAreaView>

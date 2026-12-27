@@ -5,7 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
-import { AllergenLine, FoodImage, MediaGallery, OfflineBanner, ScreenHeader } from '@/components/shared';
+import { AllergenLine, FoodImage, MediaGallery, OfflineBanner, OrderingBanner, ScreenHeader } from '@/components/shared';
 import {
   Badge,
   Button,
@@ -18,7 +18,8 @@ import {
   Stepper,
 } from '@/components/ui';
 import { isNotFound } from '@/lib/api/types/common';
-import { usePackage } from '@/lib/query/hooks';
+import { orderingState } from '@/lib/api/endpoints/ordering';
+import { useOrderingStatus, usePackage } from '@/lib/query/hooks';
 import { MAX_LINE_QUANTITY, useInstantOrderStore } from '@/lib/store';
 import { formatMoney } from '@/lib/utils';
 
@@ -36,6 +37,8 @@ export default function PackageDetailScreen() {
 
   const { data: pkg, isLoading, isError, error, refetch } = usePackage(id);
   const addPackage = useInstantOrderStore((s) => s.addPackage);
+
+  const { off } = orderingState(useOrderingStatus().data, { dishes: false, boxes: true });
 
   const [qty, setQty] = useState(1);
 
@@ -202,6 +205,7 @@ export default function PackageDetailScreen() {
         </View>
       ) : (
         <View className="border-t border-border px-5 pb-6 pt-4">
+          <OrderingBanner kinds={{ dishes: false, boxes: true }} className="mb-3" />
           <View className="mb-3 flex-row items-center justify-between">
             <Text className="text-sm font-semibold text-text-secondary">
               {t('catalog.package.boxes')}
@@ -216,8 +220,13 @@ export default function PackageDetailScreen() {
           </View>
 
           <Button
-            label={t('catalog.package.addWithPrice', { price: formatMoney(pkg.price * qty) })}
+            label={
+              off
+                ? t('ordering.order.asap.offShort')
+                : t('catalog.package.addWithPrice', { price: formatMoney(pkg.price * qty) })
+            }
             size="lg"
+            disabled={off}
             onPress={addToOrder}
           />
         </View>

@@ -40,7 +40,7 @@ describe('boxes that are coming soon', () => {
     useInstantOrderStore.getState().clear();
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
     get = jest.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({
-      data: { data: url === '/packages' ? [soon, sold] : url === '/packages/2' ? soon : sold },
+      data: { data: url === '/ordering/status' ? { open: true, reason: null, all_day: true } : url === '/packages' ? [soon, sold] : url === '/packages/2' ? soon : sold },
     }));
   });
   afterEach(() => get.mockRestore());

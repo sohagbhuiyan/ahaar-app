@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { I18nManager, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FilterChips, FoodCard, OfflineBanner, SearchField } from '@/components/shared';
+import { FilterChips, FoodCard, OfflineBanner, OrderingBanner, SearchField } from '@/components/shared';
 import {
   Button,
   EmptyState,
@@ -13,8 +13,9 @@ import {
   SkeletonCard,
   Stepper,
 } from '@/components/ui';
+import { orderingState } from '@/lib/api/endpoints/ordering';
 import type { MenuItem } from '@/lib/api/types/catalog';
-import { useFilteredFoods, useFoodCategories, usePackages } from '@/lib/query/hooks';
+import { useFilteredFoods, useFoodCategories, useOrderingStatus, usePackages } from '@/lib/query/hooks';
 import {
   useFilterStore,
   useHasActiveFilters,
@@ -58,6 +59,8 @@ export default function FoodsScreen() {
   const lines = useInstantOrderStore((s) => s.lines);
   const addLine = useInstantOrderStore((s) => s.add);
   const setQuantity = useInstantOrderStore((s) => s.setQuantity);
+
+  const { off } = orderingState(useOrderingStatus().data, { dishes: true, boxes: false });
 
   const {
     items,
@@ -106,6 +109,7 @@ export default function FoodsScreen() {
 
   const listHeader = (
     <View className="pb-1">
+      <OrderingBanner kinds={{ dishes: true, boxes: false }} className="mb-3" />
       {searching ? null : (
         <Text className="pb-3 text-sm text-text-secondary">{t('catalog.foods.subtitle')}</Text>
       )}
@@ -252,7 +256,8 @@ export default function FoodsScreen() {
                       />
                     ) : (
                       <Button
-                        label={t('common.actions.add')}
+                        label={off ? t('ordering.order.asap.offShort') : t('common.actions.add')}
+                        disabled={off}
                         size="sm"
                         variant="secondary"
                         fullWidth={false}

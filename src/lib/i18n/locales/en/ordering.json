@@ -228,9 +228,12 @@
       "closedTitle": "We're closed right now",
       "closedBody": "You can order again from {{time}}. Your basket is saved.",
       "pausedTitle": "We're not taking orders right now",
-      "pausedBody": "The kitchen is busy. Please try again a little later. Your basket is saved.",
+      "pausedBody": "Please try again a little later. Your basket is saved.",
       "delivery": "Delivery",
-      "asap": "As soon as possible"
+      "asap": "As soon as possible",
+      "dishesOffTitle": "Dishes can't be ordered right now",
+      "boxesOffTitle": "Meal boxes can't be ordered right now",
+      "offShort": "Closed"
     }
   },
   "cart": {

@@ -37,6 +37,7 @@ export { QuotaMeter, QuotaMeterList } from './QuotaMeter';
 export { AddonPicker, type AddonSelection } from './AddonPicker';
 export { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 export { OfflineBanner } from './OfflineBanner';
+export { OrderingBanner, OrderingNotice } from './OrderingNotice';
 export { CashOnDeliveryCheckbox } from './CashOnDeliveryCheckbox';
 export { PaymentMethodPicker } from './PaymentMethodPicker';
 export { CashPlanCard } from './CashPlanCard';

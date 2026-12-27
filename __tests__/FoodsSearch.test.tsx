@@ -51,6 +51,7 @@ describe('search', () => {
         const page = (config?.params as { page?: number })?.page ?? 1;
         return { data: { data: pages[page], meta: { current_page: page, last_page: 2, per_page: 2, total: 3 } } };
       }
+      if (url === '/ordering/status') return { data: { data: { open: true, reason: null, all_day: true } } };
       if (url === '/packages') {
         return { data: { data: [box(1, 'Family Box', 'Chicken Roast', [1]), box(2, 'Office Box', 'Dal', [2])] } };
       }

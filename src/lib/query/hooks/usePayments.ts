@@ -13,6 +13,7 @@ import * as paymentsApi from '../../api/endpoints/payments';
 import type { Paginated } from '../../api/types/common';
 import type { Payment } from '../../api/types/order';
 import * as WebBrowser from 'expo-web-browser';
+import { toast } from 'sonner-native';
 
 import { useChooseCard } from '../../../components/shared/CardChoiceSheet';
 import type { CardOutcome } from '../../savedCards';
@@ -26,6 +27,7 @@ import {
 } from '../../payments';
 import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
+import { ORDERING_STATUS_KEY } from './useOrdering';
 
 function nextPage(last: Paginated<Payment>): number | undefined {
   const { current_page, last_page } = last.meta;
@@ -109,7 +111,13 @@ export function useOpenCheckout() {
       } else if (next.action === 'done') {
         result = paymentId;
       } else {
-        result = await openCheckout(url, { save: next.save });
+        result = await openCheckout(url, {
+          save: next.save,
+          onRefused: (error) => {
+            toast.error(error.message);
+            void queryClient.invalidateQueries({ queryKey: ORDERING_STATUS_KEY });
+          },
+        });
       }
 
       invalidatePaymentRoots(queryClient);

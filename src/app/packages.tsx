@@ -8,13 +8,15 @@ import {
   CartButton,
   FilterChips,
   OfflineBanner,
+  OrderingBanner,
   PackageCard,
   ScreenHeader,
   SearchField,
 } from '@/components/shared';
 import { EmptyState, ErrorState, SkeletonCard, StaggerItem } from '@/components/ui';
 import { useAddMealBox } from '@/lib/hooks/useAddMealBox';
-import { useBuilderOptions, usePackages } from '@/lib/query/hooks';
+import { orderingState } from '@/lib/api/endpoints/ordering';
+import { useBuilderOptions, useOrderingStatus, usePackages } from '@/lib/query/hooks';
 import { searchList } from '@/lib/search';
 
 /**
@@ -29,6 +31,7 @@ export default function PackagesScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const addMealBox = useAddMealBox();
+  const { off } = orderingState(useOrderingStatus().data, { dishes: false, boxes: true });
   const { data: packages, isLoading, isFetching, isError, error, refetch } = usePackages();
   // Only for the names of the meals; without them there are simply no chips.
   const { data: options } = useBuilderOptions();
@@ -64,6 +67,7 @@ export default function PackagesScreen() {
         }
       >
         <Text className="mb-4 text-sm text-text-secondary">{t('catalog.packages.intro')}</Text>
+        <OrderingBanner kinds={{ dishes: false, boxes: true }} className="mb-4" />
 
         {isLoading ? (
           <View className="gap-4">
@@ -121,6 +125,7 @@ export default function PackagesScreen() {
                 <PackageCard
                   pkg={pkg}
                   onAdd={addMealBox}
+                  addOff={off}
                   onPress={() =>
                     router.push({
                       pathname: '/package/[id]',

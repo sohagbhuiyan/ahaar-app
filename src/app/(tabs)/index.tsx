@@ -68,7 +68,9 @@ import {
 } from '@/lib/query/hooks';
 import { useAuthPromptStore, useCurrentUser, useFilterStore } from '@/lib/store';
 import { MakeOwnCard } from '@/components/subscribe/MakeYourOwn';
+import { orderingState } from '@/lib/api/endpoints/ordering';
 import { useAddMealBox } from '@/lib/hooks/useAddMealBox';
+import { useOrderingStatus } from '@/lib/query/hooks/useOrdering';
 import { cmsHeading, cmsText } from '@/lib/cms';
 import { homeBlocks } from '@/lib/homeOrder';
 import { todayISO } from '@/lib/utils';
@@ -110,6 +112,7 @@ export default function HomeScreen() {
   const signedIn = useIsSignedIn();
   const promptLogin = useAuthPromptStore((s) => s.prompt);
   const addMealBox = useAddMealBox();
+  const { off: boxesOff } = orderingState(useOrderingStatus({ poll: true }).data, { dishes: false, boxes: true });
 
   const sessionUser = useCurrentUser();
   const { data: profile } = useProfile();
@@ -202,6 +205,7 @@ export default function HomeScreen() {
                 pkg={pkg}
                 className="w-64"
                 onAdd={addMealBox}
+                addOff={boxesOff}
                 onPress={() =>
                   router.push({
                     pathname: '/package/[id]',

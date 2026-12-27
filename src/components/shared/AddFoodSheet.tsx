@@ -4,10 +4,13 @@ import { Text, View } from 'react-native';
 
 import { Button, Sheet } from '@/components/ui';
 import type { MenuItem } from '@/lib/api/types/catalog';
+import { orderingState } from '@/lib/api/endpoints/ordering';
+import { useOrderingStatus } from '@/lib/query/hooks/useOrdering';
 import { useInstantOrderStore } from '@/lib/store/useInstantOrderStore';
 import { formatMoney } from '@/lib/utils';
 
 import { FoodPicker } from './FoodPicker';
+import { OrderingBanner } from './OrderingNotice';
 
 /**
  * Add extra food to the basket from the checkout: what is picked here goes into
@@ -27,6 +30,7 @@ function OpenSheet({ onClose }: { onClose: () => void }) {
   const add = useInstantOrderStore((s) => s.add);
   const setQuantity = useInstantOrderStore((s) => s.setQuantity);
   const [before] = useState(() => valueOf(useInstantOrderStore.getState().lines));
+  const { off } = orderingState(useOrderingStatus().data, { dishes: true, boxes: false });
   const added = valueOf(lines) - before;
 
   const quantities = Object.fromEntries(lines.map((l) => [l.menu_item_id, l.quantity]));
@@ -54,7 +58,8 @@ function OpenSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <View className="pb-2">
-        <FoodPicker quantities={quantities} onChange={change} />
+        <OrderingBanner kinds={{ dishes: true, boxes: false }} className="mb-3" />
+        <FoodPicker quantities={quantities} onChange={change} disabled={off} />
       </View>
     </Sheet>
   );

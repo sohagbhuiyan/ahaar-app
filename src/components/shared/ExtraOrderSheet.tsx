@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +14,10 @@ import {
   Sheet,
   Stepper,
 } from '@/components/ui';
+import { orderingClosedStatus, orderingState } from '@/lib/api/endpoints/ordering';
 import { isApiError } from '@/lib/api/types/common';
 import { uuidV4 } from '@/lib/id';
+import { ORDERING_STATUS_KEY, useOrderingStatus } from '@/lib/query/hooks/useOrdering';
 import type { Order } from '@/lib/api/types/order';
 import { breakdownFor } from '@/lib/api/pricing';
 import {
@@ -45,6 +48,7 @@ import { FoodImage } from './FoodImage';
 import { FoodPicker } from './FoodPicker';
 import { FilterChips } from './ListFilters';
 import { MealExtras } from './MealExtras';
+import { OrderingNotice } from './OrderingNotice';
 import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { PriceBreakdown } from './PriceBreakdown';
 
@@ -136,6 +140,10 @@ export function ExtraOrderSheet({
   onPlaced,
 }: ExtraProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  // Extras go with a planned meal: only the admin's switches count here, not the opening hours.
+  const { data: ordering } = useOrderingStatus({ poll: open });
+  const { dishesOff, boxesOff } = orderingState(ordering, { dishes: true, boxes: true });
   const optionsQuery = useExtraOptions(subscriptionId, open);
   const { data: menu } = useMenu();
   const { data: packages, isLoading: packagesLoading } = usePackagesOnSale();
@@ -180,6 +188,7 @@ export function ExtraOrderSheet({
   );
 
   const lineCount = lines.length + packageLines.length;
+  const switchedOff = (dishesOff && lines.length > 0) || (boxesOff && packageLines.length > 0);
 
   const quote = useOrderQuote(
     open && canOrder && targetId !== undefined && lineCount > 0
@@ -230,7 +239,7 @@ export function ExtraOrderSheet({
   };
 
   const submit = () => {
-    if (!breakdown || !canOrder || targetId === undefined) return;
+    if (!breakdown || !canOrder || switchedOff || targetId === undefined) return;
     const choice = submitGateway(chosen, 'extra');
     if (!choice.ok) return;
     const pay = chosen;
@@ -274,8 +283,11 @@ export function ExtraOrderSheet({
           }
           onPlaced?.(order);
         },
-        onError: (e) =>
-          toast.error(isApiError(e) ? e.message : t('ordering.extras.failed')),
+        onError: (e) => {
+          const closed = orderingClosedStatus(e);
+          if (closed) queryClient.setQueryData(ORDERING_STATUS_KEY, closed);
+          toast.error(isApiError(e) ? e.message : t('ordering.extras.failed'));
+        },
       },
     );
   };
@@ -305,7 +317,7 @@ export function ExtraOrderSheet({
           }
           size="lg"
           loading={createExtra.isPending}
-          disabled={!breakdown || !chosen || !canOrder}
+          disabled={!breakdown || !chosen || !canOrder || switchedOff}
           onPress={submit}
         />
       }
@@ -330,6 +342,10 @@ export function ExtraOrderSheet({
         />
       ) : (
         <View className="gap-5 pb-2">
+          {dishesOff || boxesOff ? (
+            <OrderingNotice status={ordering} kinds={{ dishes: dishesOff, boxes: boxesOff }} />
+          ) : null}
+
           {meals.length > 0 ? (
             <View className="gap-2">
               <Text className="text-sm font-bold text-text-primary">{t('ordering.extras.pickDay')}</Text>
@@ -369,7 +385,7 @@ export function ExtraOrderSheet({
 
           <FoodPicker
             quantities={picked}
-            disabled={!canOrder}
+            disabled={!canOrder || dishesOff}
             onChange={(item, next) =>
               setPicked((prev) => {
                 if (next <= 0) {
@@ -440,7 +456,7 @@ export function ExtraOrderSheet({
                           value={quantity}
                           min={1}
                           label={t('ordering.a11y.quantity', { name: pkg.name })}
-                          disabled={!canOrder}
+                          disabled={!canOrder || boxesOff}
                           onChange={(next) =>
                             setBundles((prev) => {
                               if (next <= 0) {
@@ -455,11 +471,11 @@ export function ExtraOrderSheet({
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t('ordering.a11y.add', { name: pkg.name })}
-                          disabled={!canOrder}
+                          disabled={!canOrder || boxesOff}
                           onPress={() => setBundles((prev) => ({ ...prev, [pkg.id]: 1 }))}
                           className={cn(
                             'rounded-xl bg-surface-muted px-3 py-2 active:opacity-70',
-                            !canOrder && 'opacity-40',
+                            (!canOrder || boxesOff) && 'opacity-40',
                           )}
                         >
                           <Text className="text-xs font-bold text-text-primary">

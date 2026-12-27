@@ -22,6 +22,7 @@ import i18n from './i18n';
 import { colors } from './theme';
 import { formatMoney } from './utils';
 import { createPayLink, getPayment } from './api/endpoints/payments';
+import { isApiError, type ApiError } from './api/types/common';
 import { withSaveFlag } from './savedCards';
 import type { PaymentMethods } from './api/endpoints/payments';
 import type { Payment, PaymentGateway, PaymentStatus } from './api/types/order';
@@ -487,7 +488,7 @@ export function paymentIdFromCheckout(url: string | null | undefined): number | 
  */
 export async function openCheckout(
   checkoutUrl: string,
-  options: { save?: boolean } = {},
+  options: { save?: boolean; onRefused?: (error: ApiError) => void } = {},
 ): Promise<number | null> {
   const paymentId = paymentIdFromCheckout(checkoutUrl);
   if (paymentId === null) return null;
@@ -495,7 +496,9 @@ export async function openCheckout(
   let url: string;
   try {
     url = withSaveFlag(await createPayLink(paymentId), options.save === true);
-  } catch {
+  } catch (error) {
+    // Ordering was switched off, or the kitchen closed, since the checkout was made.
+    if (isApiError(error) && error.reason === 'ordering_closed') options.onRefused?.(error);
     return null;
   }
 

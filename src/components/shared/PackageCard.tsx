@@ -17,6 +17,8 @@ interface Props {
   onPress?: (pkg: FoodPackage) => void;
   /** Adds the box straight to the basket. Omit for a read-only card; never offered on a box that is coming soon. */
   onAdd?: (pkg: FoodPackage) => void;
+  /** The admin has switched meal box ordering off. */
+  addOff?: boolean;
   className?: string;
 }
 
@@ -28,7 +30,7 @@ interface Props {
  * what arrives, and the saving against the same dishes bought separately is the
  * reason to choose one, so both are on the card rather than a tap away.
  */
-function PackageCardComponent({ pkg, onPress, onAdd, className }: Props) {
+function PackageCardComponent({ pkg, onPress, onAdd, addOff = false, className }: Props) {
   const { t } = useTranslation();
   const alaCarte = pkg.a_la_carte_price ?? 0;
   // Only a real saving earns a badge. A box sized for several people can
@@ -111,8 +113,9 @@ function PackageCardComponent({ pkg, onPress, onAdd, className }: Props) {
         {onAdd && !pkg.coming_soon ? (
           <Button
             testID={`package-add-${pkg.id}`}
-            label={t('catalog.addToOrder')}
-            accessibilityLabel={`${t('catalog.addToOrder')}: ${pkg.name}`}
+            label={addOff ? t('ordering.order.asap.offShort') : t('catalog.addToOrder')}
+            accessibilityLabel={`${addOff ? t('ordering.order.asap.offShort') : t('catalog.addToOrder')}: ${pkg.name}`}
+            disabled={addOff}
             className="mt-3 h-11"
             onPress={() => onAdd(pkg)}
           />
