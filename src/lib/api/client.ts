@@ -167,6 +167,15 @@ function codeForStatus(status: number): ApiErrorCode {
   return 'unknown';
 }
 
+/**
+ * The hosting's own "Bot Verification" page: a 403 that is HTML, where the API's
+ * refusals are JSON. It says nothing about the customer, so it counts as a busy
+ * server (503): the message says to try again, and reads are retried.
+ */
+function isBlockPage(response: NonNullable<AxiosError['response']>): boolean {
+  return response.status === 403 && String(response.headers?.['content-type'] ?? '').includes('text/html');
+}
+
 /** Everything a screen shows on failure comes from here — never a raw axios error. */
 export function normalizeError(error: AxiosError): ApiError {
   if (error.code === 'ECONNABORTED') {
@@ -185,8 +194,9 @@ export function normalizeError(error: AxiosError): ApiError {
     };
   }
 
-  const { status } = error.response;
-  const body = error.response.data as LaravelErrorBody | undefined;
+  const blocked = isBlockPage(error.response);
+  const status = blocked ? 503 : error.response.status;
+  const body = blocked ? undefined : (error.response.data as LaravelErrorBody | undefined);
   const code = codeForStatus(status);
 
   // 503 `reason: gateway_unavailable` is a deliberate, customer-safe sentence

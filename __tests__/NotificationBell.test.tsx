@@ -45,7 +45,7 @@ describe('notification bell', () => {
   );
 
   describe('useUnreadNotificationCount', () => {
-    it('polls the unread count every 60 s while asked to', async () => {
+    it('polls the unread count every 2 minutes while asked to', async () => {
       mockCount.mockResolvedValue(3);
       await render(wrap(<Probe poll />));
 
@@ -54,7 +54,7 @@ describe('notification bell', () => {
 
       mockCount.mockResolvedValue(5);
       await act(async () => {
-        jest.advanceTimersByTime(60_000);
+        jest.advanceTimersByTime(120_000);
       });
       await waitFor(() => expect(screen.getByText('unread:5')).toBeTruthy());
       expect(mockCount).toHaveBeenCalledTimes(2);

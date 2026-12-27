@@ -14,7 +14,8 @@ export function useOrderingStatus() {
   return useQuery({
     queryKey: ORDERING_STATUS_KEY,
     queryFn: getOrderingStatus,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 60_000,
+    // The API refuses an order placed after closing anyway.
+    refetchInterval: 5 * 60_000,
   });
 }

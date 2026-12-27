@@ -23,7 +23,7 @@ import { queryKeys } from '../keys';
 import { useIsSignedIn } from './useIsSignedIn';
 import { useAppActive } from './useTracking';
 
-export const UNREAD_POLL_MS = 60 * 1000;
+export const UNREAD_POLL_MS = 2 * 60 * 1000;
 
 export interface UnreadCountOptions {
   /** Poll while true (the bell is on a focused screen). Default false. */
