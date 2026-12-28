@@ -60,6 +60,16 @@
     "plugins": [
       "expo-router",
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/withKeepNotificationSounds",
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#EA580C",
