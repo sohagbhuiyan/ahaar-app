@@ -107,7 +107,7 @@ const NativePickerMap = forwardRef<PickerMapHandle, Props>(function NativePicker
   );
 });
 
-/** Leaflet with CARTO's OpenStreetMap tiles — keyless. Posts its moves back to React Native. */
+/** Leaflet with OpenStreetMap's own tiles — keyless. Posts its moves back to React Native. */
 function leafletHtml(center: MapCenter, zoom: number): string {
   return `<!doctype html>
 <html>
@@ -124,9 +124,9 @@ function leafletHtml(center: MapCenter, zoom: number): string {
   function post(message) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message)); }
   if (!window.L) { post({ type: 'error' }); return; }
   var map = L.map('map', { zoomControl: false }).setView([${Number(center.latitude)}, ${Number(center.longitude)}], ${Number(zoom)});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 20,
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxNativeZoom: 19, maxZoom: 20,
+    attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
   function rested() { var c = map.getCenter(); post({ type: 'moveend', lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }
   map.on('movestart', function () { post({ type: 'movestart' }); });

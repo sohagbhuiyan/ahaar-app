@@ -367,7 +367,7 @@ function webState(
 }
 
 /**
- * Leaflet with CARTO's OpenStreetMap tiles, as in `PickerMap`. Built once;
+ * Leaflet with OpenStreetMap's own tiles, as in `PickerMap`. Built once;
  * each poll pushes the new state in through `ahaarUpdate` so the page (and
  * the customer's pan/zoom) survives. Re-frames by the same rules as
  * `shouldRefit`; `ahaarRecenter` is the recenter button.
@@ -394,8 +394,8 @@ html,body,#map{height:100%;margin:0;padding:0;background:#eceef1}
   function post(m) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(m)); }
   if (!window.L) { post({ type: 'error' }); return; }
   var map = L.map('map', { zoomControl: false });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 20, attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxNativeZoom: 19, maxZoom: 20, attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
   function icon(cls, glyph) { return L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + glyph + '</div>', iconSize: [32, 32], iconAnchor: [16, 16] }); }
   var layers = { rider: null, pickup: null, destination: null, line: null };
