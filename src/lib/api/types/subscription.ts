@@ -46,6 +46,10 @@ export interface MealSwapState {
   was_swapped: boolean;
   /** The box the plan first put here. */
   swapped_from: string | null;
+  /** Another box of the same day's menu can still be taken. Server-decided. */
+  can_change?: boolean;
+  /** The customer already did. */
+  was_changed?: boolean;
 }
 
 /** `App\Http\Resources\Customer\SubscriptionResource` */

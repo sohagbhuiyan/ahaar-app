@@ -11,6 +11,7 @@
  */
 import { apiClient, unwrap } from '../client';
 import {
+  normalizeBoxChangeOptions,
   normalizeDelivery,
   normalizeMealSwapEntry,
   normalizeSubscriptionSchedule,
@@ -20,6 +21,7 @@ import type { ApiEnvelope } from '../types/common';
 import type { Delivery } from '../types/subscription';
 import type {
   ApplySwapPayload,
+  BoxChangeOptions,
   DeliverySwapOptions,
   MealSwapEntry,
   SubscriptionSchedule,
@@ -79,6 +81,17 @@ export async function applyMealSwap(
     swap_id: body.swap_id as number,
     deliveries: ((body.deliveries as Raw[] | undefined) ?? []).map(normalizeDelivery),
   };
+}
+
+/** GET /deliveries/{id}/box-options — the other boxes of that day's menu. */
+export async function getBoxChangeOptions(deliveryId: number | string): Promise<BoxChangeOptions> {
+  const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/deliveries/${deliveryId}/box-options`);
+  return normalizeBoxChangeOptions(unwrap(data));
+}
+
+/** PUT /deliveries/{id}/box — take another box of the same day's menu, until the cutoff. */
+export async function changeBox(deliveryId: number | string, packageId: number): Promise<void> {
+  await apiClient.put(`/deliveries/${deliveryId}/box`, { package_id: packageId });
 }
 
 /** GET /subscriptions/{id}/swaps — the customer's own exchange history. */

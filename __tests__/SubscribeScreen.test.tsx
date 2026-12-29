@@ -142,14 +142,16 @@ describe('SubscribeScreen', () => {
     expect(screen.queryByText(/85/)).toBeNull();
   });
 
-  it('shows every dish, and lets days choose, copy and swap their box', async () => {
+  it('shows every dish, and lets days choose and swap their box', async () => {
     draft().setDates(Array.from({ length: 12 }, (_, i) => `2027-01-${String(i + 3).padStart(2, '0')}`));
     draft().setBuilderStep('boxes');
     await show();
 
     const first = within(await screen.findByTestId('box-1-10'));
     for (const dish of ['Chicken', 'Rice', 'Dal']) expect(first.getByText(new RegExp(`${dish}$`))).toBeTruthy();
-    expect(screen.getByText('Days 8 to 12 repeat these boxes in the same order.')).toBeTruthy();
+    expect(screen.getByText('The same week repeats until all 12 days are delivered.')).toBeTruthy();
+    // Sunday comes twice in these twelve days.
+    expect(screen.getByTestId('day-dates')).toHaveTextContent(/3.*10/);
     // The meal names its box, and names the new one after another choice.
     expect(within(screen.getByTestId('chosen-box')).getByText('Chicken Box')).toBeTruthy();
     expect(first.getByText(/Your choice/)).toBeTruthy();
@@ -162,17 +164,37 @@ describe('SubscribeScreen', () => {
     expect(screen.queryByTestId('box-day-8')).toBeNull();
 
     await tap('box-1-11');
-    expect(draft().choices).toEqual({ '1:1': 11 });
+    expect(draft().choices).toEqual({ '7:1': 11 });
 
-    // Day 3 has the chicken box by default: trade it with day 1's beef.
-    await tap('box-day-3');
+    // Tuesday has the chicken box by default: trade it with Sunday's beef.
+    await tap('box-day-2');
     await tap('swap-meal-1');
-    await tap('swap-with-1');
-    expect(draft().choices).toEqual({ '1:1': 10, '3:1': 11 });
+    expect(screen.queryByTestId('swap-with-4')).toBeNull();
+    await tap('swap-with-7');
+    expect(draft().choices).toEqual({ '7:1': 10, '2:1': 11 });
+  });
 
-    await tap('box-day-5');
-    await tap('copy-day-3');
-    expect(draft().choices).toEqual({ '1:1': 10, '3:1': 11, '5:1': 11 });
+  it('shows only what is cooked that day, and closes the days without a menu', async () => {
+    mockBoxes.mockResolvedValue({
+      ...menu,
+      options: [1, 2, 3, 4, 6, 7].map((day) => ({ day_number: day, slot_id: 1, box_ids: [day === 7 ? 10 : 11], hidden_count: 0 })),
+      open_weekdays: [1, 2, 3, 4, 6, 7],
+    });
+    const view = await show();
+    expect(await screen.findByTestId('closed-days')).toHaveTextContent(/Friday/);
+    expect(screen.getByTestId('day-2027-01-08').props.accessibilityState.disabled).toBe(true);
+    await tap('preset-everyDay');
+    expect(draft().dates).not.toContain('2027-01-08');
+    await tap('days-done');
+
+    expect(await screen.findByTestId('box-1-10')).toBeTruthy();
+    expect(screen.queryByTestId('box-1-11')).toBeNull();
+    // No other day cooks this box, so there is nothing to swap with.
+    expect(screen.queryByTestId('swap-meal-1')).toBeNull();
+    await tap('box-day-1');
+    expect(await screen.findByTestId('box-1-11')).toBeTruthy();
+    expect(screen.queryByTestId('box-1-10')).toBeNull();
+    await view.unmount();
   });
 
   it('opens a box with its dishes and food tags, and chooses it from there', async () => {
@@ -207,7 +229,7 @@ describe('SubscribeScreen', () => {
 
   it("reviews the schedule with the server's price, then goes to checkout", async () => {
     draft().setDates(Array.from({ length: 12 }, (_, i) => `2027-01-${String(i + 3).padStart(2, '0')}`));
-    draft().setChoices({ '1:1': 11 });
+    draft().setChoices({ '7:1': 11 });
     draft().setBuilderStep('review');
     await show();
 
@@ -217,10 +239,10 @@ describe('SubscribeScreen', () => {
       avoid_allergens: ['fish'],
     });
     expect(mockQuote.mock.calls[0][0].selections).toHaveLength(7);
-    expect(mockQuote.mock.calls[0][0].selections[0]).toEqual({ day: 1, slot_id: 1, package_id: 11 });
+    expect(mockQuote.mock.calls[0][0].selections.at(-1)).toEqual({ weekday: 7, slot_id: 1, package_id: 11 });
 
     await tap('schedule-show-all');
-    expect(within(screen.getByTestId('schedule-2027-01-10')).getByText('Same as day 1')).toBeTruthy();
+    expect(within(screen.getByTestId('schedule-2027-01-10')).getByText('Same as every Sunday')).toBeTruthy();
     await tap('to-checkout');
     expect(mockPush).toHaveBeenCalledWith('/checkout');
   });

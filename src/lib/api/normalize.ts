@@ -63,6 +63,7 @@ import type {
 } from './types/home';
 import { APP_SECTION_TYPES } from './types/home';
 import type {
+  BoxChangeOptions,
   DeliverySwapOptions,
   MealSwapEntry,
   ScheduleDay,
@@ -701,6 +702,22 @@ function normalizeMealSwapState(raw: Raw): MealSwapState {
     swap_blocked_message: (raw.swap_blocked_message as string | null) ?? null,
     was_swapped: raw.was_swapped === true,
     swapped_from: (raw.swapped_from as string | null) ?? null,
+    can_change: raw.can_change === true,
+    was_changed: raw.was_changed === true,
+  };
+}
+
+export function normalizeBoxChangeOptions(raw: Raw): BoxChangeOptions {
+  return {
+    delivery_id: raw.delivery_id as number,
+    delivery_date: (raw.delivery_date as string) ?? '',
+    slot_name: (raw.slot_name as string | null) ?? null,
+    box_id: ((raw.box as Raw | null)?.id as number | undefined) ?? null,
+    cutoff_at: (raw.cutoff_at as string | null) ?? null,
+    can_change: raw.can_change === true,
+    blocked_message: (raw.blocked_message as string | null) ?? null,
+    boxes: ((raw.boxes as Raw[] | null) ?? []).map(normalizeMealBox),
+    hidden_count: toNumber(raw.hidden_count),
   };
 }
 
@@ -1171,6 +1188,7 @@ export function normalizeBuilderBoxes(raw: Raw): BuilderBoxes {
         hidden_count: toNumber(option.hidden_count),
       }),
     ),
+    open_weekdays: Array.isArray(raw.open_weekdays) ? (raw.open_weekdays as number[]) : undefined,
     first_date: (raw.first_date as string | null) ?? null,
     last_date: (raw.last_date as string | null) ?? null,
   };

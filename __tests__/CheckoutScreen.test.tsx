@@ -123,9 +123,10 @@ describe('subscription checkout', () => {
     expect(mockCreate.mock.calls[0][0]).toEqual({
       custom: { type: 'classic', slot_ids: [1, 2], days: 3 },
       delivery_dates: dates,
-      selections: [1, 2, 3].flatMap((day) => [
-        { day, slot_id: 1, package_id: 10 },
-        { day, slot_id: 2, package_id: 20 },
+      // Tuesday, Friday and Sunday.
+      selections: [2, 5, 7].flatMap((weekday) => [
+        { weekday, slot_id: 1, package_id: 10 },
+        { weekday, slot_id: 2, package_id: 20 },
       ]),
       avoid_allergens: [],
       address_id: 7,
@@ -180,7 +181,7 @@ describe('subscription checkout', () => {
   });
 
   it('adds the allergies of the account that signed in, and says a box was replaced', async () => {
-    useCartStore.getState().setChoices({ '1:1': 99 });
+    useCartStore.getState().setChoices({ '7:1': 99 });
     mockSignedIn = true;
     mockProfile = { dietary_preferences: { avoid_allergens: ['fish'] } };
     await render(ui());

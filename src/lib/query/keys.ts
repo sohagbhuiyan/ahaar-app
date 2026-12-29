@@ -110,6 +110,7 @@ export const queryKeys = {
     all: () => ['swap'] as const,
     options: (deliveryId: string | number) =>
       ['swap', 'options', String(deliveryId)] as const,
+    boxes: (deliveryId: string | number) => ['swap', 'boxes', String(deliveryId)] as const,
 
     history: (subscriptionId: string | number) =>
       ['swap', 'history', String(subscriptionId)] as const,

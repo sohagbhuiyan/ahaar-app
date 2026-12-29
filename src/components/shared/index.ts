@@ -14,6 +14,7 @@ export { CategoryRail } from './CategoryRail';
 export { MenuDayTabs } from './MenuDayTabs';
 export { ScheduleDayCard } from './ScheduleDayCard';
 export { MealSwapSheet } from './MealSwapSheet';
+export { ChangeMealSheet } from './ChangeMealSheet';
 export { MealAddressSheet } from './MealAddressSheet';
 export { AllergenLine } from './AllergenLine';
 export { DayStrip } from './DayStrip';

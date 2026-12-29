@@ -5,7 +5,7 @@
  * second one is off-screen. The server hands back both updated deliveries, so
  * the truth arrives in the same round-trip.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import * as swapApi from '../../api/endpoints/swap';
 import { isApiError } from '../../api/types/common';
@@ -85,12 +85,39 @@ export function useApplyMealSwap(subscriptionId: number | undefined) {
       }
     },
 
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.swap.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.schedule.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.quota.all() });
-    },
+    onSettled: () => refreshMeals(queryClient),
+  });
+}
+
+/** Everything that could be showing a meal whose box changed. */
+function refreshMeals(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.menu.all() });
+  queryClient.invalidateQueries({ queryKey: queryKeys.swap.all() });
+  queryClient.invalidateQueries({ queryKey: queryKeys.schedule.all() });
+  queryClient.invalidateQueries({ queryKey: queryKeys.quota.all() });
+}
+
+/** The boxes cooked for this meal on its own day. Goes stale with the cutoff, like the swap options. */
+export function useBoxChangeOptions(deliveryId: string | number | undefined) {
+  const signedIn = useIsSignedIn();
+
+  return useQuery({
+    queryKey: queryKeys.swap.boxes(deliveryId ?? ''),
+    queryFn: () => swapApi.getBoxChangeOptions(deliveryId!),
+    enabled: signedIn && deliveryId !== undefined && deliveryId !== '',
+    staleTime: 15 * 1000,
+    refetchOnMount: 'always',
+  });
+}
+
+/** Take another box of the same day's menu. Only that one day changes. */
+export function useChangeBox() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ deliveryId, packageId }: { deliveryId: number; packageId: number }) =>
+      swapApi.changeBox(deliveryId, packageId),
+    onSettled: () => refreshMeals(queryClient),
   });
 }
 

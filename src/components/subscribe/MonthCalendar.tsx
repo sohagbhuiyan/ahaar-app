@@ -7,7 +7,7 @@ import { dayOfMonth } from '@/lib/deliveries';
 import { useFormatters } from '@/lib/i18n/format';
 import { addMonths, monthGrid } from '@/lib/subscriptionBuilder';
 import { shadows } from '@/lib/theme';
-import { cn } from '@/lib/utils';
+import { cn, isoWeekdayForDate } from '@/lib/utils';
 
 interface Props {
   /** Chosen dates, YYYY-MM-DD. */
@@ -16,6 +16,8 @@ interface Props {
   /** The bookable range, inclusive. */
   first: string;
   last: string;
+  /** ISO weekdays that can be picked; all of them when left out. */
+  weekdays?: number[];
 }
 
 /** A Sunday, to name the columns from. */
@@ -32,7 +34,7 @@ const WEEKDAYS = [
 const noon = (date: string) => new Date(`${date}T12:00:00`);
 
 /** A month at a time; tap days to add or remove them. */
-export function MonthCalendar({ value, onToggle, first, last }: Props) {
+export function MonthCalendar({ value, onToggle, first, last, weekdays }: Props) {
   const { t } = useTranslation();
   const { formatDate } = useFormatters();
   const [month, setMonth] = useState((value[0] ?? first).slice(0, 7));
@@ -81,7 +83,11 @@ export function MonthCalendar({ value, onToggle, first, last }: Props) {
               if (!date) return <View key={column} className="flex-1" />;
               const selected = value.includes(date);
               // A chosen day can always be removed, even once it has closed.
-              const disabled = !selected && (date < first || date > last);
+              const disabled =
+                !selected &&
+                (date < first ||
+                  date > last ||
+                  (weekdays !== undefined && !weekdays.includes(isoWeekdayForDate(date))));
               return (
                 <PressableScale
                   key={column}

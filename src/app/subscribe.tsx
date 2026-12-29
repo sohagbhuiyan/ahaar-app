@@ -38,15 +38,17 @@ import { slotWindow } from '@/lib/slots';
 import { useCartStore } from '@/lib/store';
 import {
   choiceKey,
-  copyDay,
+  choosableDays,
   dayPool,
   fittingPresets,
   hasBoxes,
+  hiddenOn,
+  mealsOn,
   mealsWithoutBox,
-  PATTERN_DAYS,
-  patternLength,
+  openWeekdays,
   presetDates,
   stepForRefusal,
+  swapCandidates,
   swapDays,
   toggleDate,
   validBuilderStep,
@@ -99,7 +101,10 @@ export default function SubscribeScreen() {
     boxes: withBoxes,
   });
   const tabs: BuilderStep[] = withBoxes ? ['days', 'boxes', 'review'] : ['days', 'review'];
-  const blocked = menu ? mealsWithoutBox(menu) : [];
+  // No weekday left on the menu: say so instead of an empty calendar.
+  const nothingCooked = menu !== undefined && openWeekdays(menu).length === 0;
+  const blocked =
+    menu && (source.kind === 'custom' || nothingCooked) ? mealsWithoutBox(menu) : [];
 
   const go = (next: BuilderStep) => {
     setJustFinished(false);
@@ -172,19 +177,23 @@ export default function SubscribeScreen() {
         <View className="px-5">
           <SkeletonCard />
         </View>
-      ) : blocked.length > 0 ? (
+      ) : blocked.length > 0 || nothingCooked ? (
         <EmptyState
           title={t('builder.boxes.noneTitle')}
-          description={t(
-            blocked.some((meal) => meal.hidden > 0)
-              ? 'builder.boxes.noneSafe'
-              : 'builder.boxes.noneYet',
-            {
-              meals: blocked
-                .map((b) => menu.meals.find((meal) => meal.id === b.slotId)?.name)
-                .join(', '),
-            },
-          )}
+          description={
+            blocked.length === 0
+              ? t('builder.boxes.noDay')
+              : t(
+                  blocked.some((meal) => meal.hidden > 0)
+                    ? 'builder.boxes.noneSafe'
+                    : 'builder.boxes.noneYet',
+                  {
+                    meals: blocked
+                      .map((b) => menu.meals.find((meal) => meal.id === b.slotId)?.name)
+                      .join(', '),
+                  },
+                )
+          }
           actionLabel={t('builder.seeOtherPlans')}
           onAction={() => router.replace('/(tabs)/plans')}
           className="flex-1 justify-center"
@@ -202,7 +211,6 @@ export default function SubscribeScreen() {
             <BoxesStep
               menu={menu}
               dates={dates}
-              days={days}
               resolved={draft.resolved}
               replaced={draft.replaced}
               onDone={() => {
@@ -240,6 +248,8 @@ function DaysStep({
   const setDates = useCartStore((s) => s.setDates);
   const { first_date: first, last_date: last } = menu;
   const complete = dates.length === days;
+  const open = openWeekdays(menu);
+  const closed = [1, 2, 3, 4, 5, 6, 7].filter((day) => !open.includes(day));
 
   if (!first || !last) {
     return <EmptyState title={t('builder.days.noneOpen')} className="flex-1 justify-center" />;
@@ -268,16 +278,23 @@ function DaysStep({
             date: formatDayMonth(last),
           })}
         </Text>
+        {closed.length > 0 ? (
+          <Text testID="closed-days" className="mb-4 text-sm leading-5 text-warning">
+            {t('builder.days.closed', {
+              days: closed.map((day) => t(`common.weekdays.long.${day}`)).join(', '),
+            })}
+          </Text>
+        ) : null}
 
         <Text className="mb-2 text-xs font-bold text-text-muted">{t('builder.days.quick')}</Text>
         <View className="mb-4 flex-row flex-wrap gap-2">
-          {fittingPresets({ first, last }, days).map((preset) => (
+          {fittingPresets({ first, last }, days, open).map((preset) => (
             <ChoiceChip
               key={preset}
               testID={`preset-${preset}`}
               label={t(`builder.days.presets.${preset}`)}
               selected={false}
-              onPress={() => setDates(presetDates(preset, { first, last }, days))}
+              onPress={() => setDates(presetDates(preset, { first, last }, days, open))}
             />
           ))}
           {dates.length > 0 ? (
@@ -290,7 +307,7 @@ function DaysStep({
           ) : null}
         </View>
 
-        <MonthCalendar value={dates} onToggle={toggle} first={first} last={last} />
+        <MonthCalendar value={dates} onToggle={toggle} first={first} last={last} weekdays={open} />
       </ScrollView>
 
       <Footer>
@@ -331,14 +348,12 @@ function DaysStep({
 function BoxesStep({
   menu,
   dates,
-  days,
   resolved,
   replaced,
   onDone,
 }: {
   menu: BuilderBoxes;
   dates: string[];
-  days: number;
   resolved: BoxChoices;
   replaced: number;
   onDone: () => void;
@@ -346,27 +361,26 @@ function BoxesStep({
   const { t } = useTranslation();
   const choices = useCartStore((s) => s.choices);
   const setChoices = useCartStore((s) => s.setChoices);
-  const [openDay, setOpenDay] = useState(1);
+  const [openIndex, setOpenIndex] = useState(0);
   const [swapSlot, setSwapSlot] = useState<number | null>(null);
   const [inside, setInside] = useState<OpenBox | null>(null);
 
-  const count = patternLength(days);
-  const day = Math.min(openDay, count);
-  const date = dates[day - 1];
-  const slotIds = menu.meals.map((meal) => meal.id);
+  const week = choosableDays(dates);
+  const index = Math.min(openIndex, week.length - 1);
+  const { weekday, dates: onDates } = week[index];
+  const next = week[index + 1];
   const boxById = new Map(menu.boxes.map((box) => [box.id, box]));
-  const patternDays = Array.from({ length: count }, (_, i) => i + 1);
+  const dayName = (day: number) => t(`common.weekdays.long.${day}`);
+  const repeats = dates.length > week.length;
 
-  /** The day's own menu, plus the chosen box when it was swapped in. */
-  const boxesFor = (slotId: number): MealBox[] => {
-    const chosen = resolved[choiceKey(day, slotId)];
-    const ids = dayPool(menu, slotId, date);
-    return (ids.includes(chosen) || chosen === undefined ? ids : [chosen, ...ids])
+  /** What is cooked for this meal on this weekday, and nothing else. */
+  const boxesFor = (slotId: number): MealBox[] =>
+    dayPool(menu, slotId, weekday)
       .map((id) => boxById.get(id))
       .filter((box): box is MealBox => box !== undefined);
-  };
 
   const swapMeal = menu.meals.find((meal) => meal.id === swapSlot);
+  const partnersOf = (slotId: number) => swapCandidates(menu, dates, resolved, slotId, weekday);
 
   return (
     <>
@@ -376,65 +390,54 @@ function BoxesStep({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}
         >
-          {patternDays.map((n) => (
+          {week.map((day, n) => (
             <PressableScale
-              key={n}
-              testID={`box-day-${n}`}
-              selected={n === day}
+              key={day.weekday}
+              testID={`box-day-${day.weekday}`}
+              selected={n === index}
               pressedScale={0.94}
               accessibilityRole="tab"
-              accessibilityState={{ selected: n === day }}
-              accessibilityLabel={`${t('builder.boxes.day', { day: n })}, ${formatDayHeading(dates[n - 1])}`}
-              onPress={() => setOpenDay(n)}
+              accessibilityState={{ selected: n === index }}
+              accessibilityLabel={day.dates.map(formatDayHeading).join(', ')}
+              onPress={() => setOpenIndex(n)}
               className={cn(
                 'min-w-20 rounded-2xl border',
-                n === day ? 'border-brand-500 bg-brand-500' : 'border-border bg-surface',
+                n === index ? 'border-brand-500 bg-brand-500' : 'border-border bg-surface',
               )}
               contentClassName="items-center px-3 py-2"
             >
               <Text
                 className={cn(
                   'text-sm font-bold',
-                  n === day ? 'text-text-inverse' : 'text-text-primary',
+                  n === index ? 'text-text-inverse' : 'text-text-primary',
                 )}
               >
-                {t('builder.boxes.day', { day: n })}
+                {weekdayShort(day.dates[0])}
               </Text>
-              <Text className={cn('text-[11px]', n === day ? 'text-white/90' : 'text-text-muted')}>
-                {weekdayShort(dates[n - 1])} {formatDayMonth(dates[n - 1])}
+              <Text className={cn('text-[11px]', n === index ? 'text-white/90' : 'text-text-muted')}>
+                {formatDayMonth(day.dates[0])}
+                {day.dates.length > 1 ? ` +${day.dates.length - 1}` : ''}
               </Text>
             </PressableScale>
           ))}
         </ScrollView>
       </View>
 
-      <ScrollView key={day} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView key={weekday} contentContainerStyle={{ paddingBottom: 24 }}>
         {replaced > 0 ? <ReplacedNotice count={replaced} /> : null}
 
-        {day > 1 ? (
-          <View className="mb-4 px-5">
-            <Text className="mb-2 text-xs font-bold text-text-muted">
-              {t('builder.boxes.sameAs')}
+        <View className="mb-4 px-5">
+          <Text className="text-sm leading-5 text-text-secondary">
+            {t('builder.boxes.dayMenu', { day: dayName(weekday) })}
+          </Text>
+          {repeats ? (
+            <Text testID="day-dates" className="mt-1 text-xs leading-5 text-text-muted">
+              {t('builder.boxes.onDates', { dates: onDates.map(formatDayMonth).join(', ') })}
             </Text>
-            <View className="flex-row flex-wrap gap-2">
-              {patternDays.slice(0, day - 1).map((n) => (
-                <ChoiceChip
-                  key={n}
-                  testID={`copy-day-${n}`}
-                  label={t('builder.boxes.day', { day: n })}
-                  selected={slotIds.every(
-                    (id) => resolved[choiceKey(n, id)] === resolved[choiceKey(day, id)],
-                  )}
-                  onPress={() =>
-                    setChoices(withChanges(choices, resolved, copyDay(resolved, slotIds, n, day)))
-                  }
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
 
-        {menu.meals.map((meal) => (
+        {mealsOn(menu, weekday).map((meal) => (
           <View key={meal.id} className="mb-6">
             <View className="mb-3 flex-row items-center justify-between gap-3 px-5">
               <View className="flex-1">
@@ -443,7 +446,7 @@ function BoxesStep({
                 </Text>
                 <Text className="text-xs text-text-muted">{slotWindow(meal)}</Text>
               </View>
-              {count > 1 ? (
+              {partnersOf(meal.id).length > 0 ? (
                 <Button
                   testID={`swap-meal-${meal.id}`}
                   label={t('builder.boxes.swapDays')}
@@ -454,18 +457,18 @@ function BoxesStep({
                 />
               ) : null}
             </View>
-            <ChosenBox box={boxById.get(resolved[choiceKey(day, meal.id)])} />
+            <ChosenBox box={boxById.get(resolved[choiceKey(weekday, meal.id)])} />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}
             >
-              {boxesFor(meal.id).map((box, index) => {
-                const selected = resolved[choiceKey(day, meal.id)] === box.id;
+              {boxesFor(meal.id).map((box, order) => {
+                const selected = resolved[choiceKey(weekday, meal.id)] === box.id;
                 const choose = () =>
-                  setChoices({ ...choices, [choiceKey(day, meal.id)]: box.id });
+                  setChoices({ ...choices, [choiceKey(weekday, meal.id)]: box.id });
                 return (
-                  <StaggerItem key={box.id} index={index}>
+                  <StaggerItem key={box.id} index={order}>
                     <BoxOption
                       testID={`box-${meal.id}-${box.id}`}
                       box={box}
@@ -474,7 +477,7 @@ function BoxesStep({
                       onDetails={() =>
                         setInside({
                           box,
-                          when: `${formatDayHeading(date)} · ${meal.name}`,
+                          when: `${dayName(weekday)} · ${meal.name}`,
                           selected,
                           onChoose: choose,
                         })
@@ -484,12 +487,17 @@ function BoxesStep({
                 );
               })}
             </ScrollView>
+            {hiddenOn(menu, meal.id, weekday) > 0 ? (
+              <Text className="mt-2 px-5 text-xs text-text-muted">
+                {t('builder.inside.hidden', { count: hiddenOn(menu, meal.id, weekday) })}
+              </Text>
+            ) : null}
           </View>
         ))}
 
-        {days > PATTERN_DAYS ? (
+        {repeats ? (
           <Text className="px-5 text-center text-xs leading-5 text-text-secondary">
-            {t('builder.boxes.repeats', { from: PATTERN_DAYS + 1, to: days })}
+            {t('builder.boxes.repeats', { count: dates.length })}
           </Text>
         ) : null}
       </ScrollView>
@@ -498,12 +506,12 @@ function BoxesStep({
         <Button
           testID="boxes-next"
           label={
-            day < count ? t('builder.boxes.nextDay', { day: day + 1 }) : t('builder.boxes.review')
+            next ? t('builder.boxes.nextDay', { day: dayName(next.weekday) }) : t('builder.boxes.review')
           }
           size="lg"
-          onPress={() => (day < count ? setOpenDay(day + 1) : onDone())}
+          onPress={() => (next ? setOpenIndex(index + 1) : onDone())}
         />
-        {day < count ? (
+        {next ? (
           <Button
             testID="boxes-review"
             label={t('builder.boxes.skipToReview')}
@@ -520,50 +528,32 @@ function BoxesStep({
       <Sheet
         open={swapMeal !== undefined}
         onClose={() => setSwapSlot(null)}
-        title={t('builder.swap.title', { meal: swapMeal?.name ?? '', day })}
+        title={t('builder.swap.title', { meal: swapMeal?.name ?? '', day: dayName(weekday) })}
         description={t('builder.swap.body')}
       >
         <View className="gap-2 pb-2">
           {swapMeal
-            ? patternDays
-                .filter((n) => n !== day)
-                .map((n) => {
-                  const box = boxById.get(resolved[choiceKey(n, swapMeal.id)]);
-                  const same = box?.id === resolved[choiceKey(day, swapMeal.id)];
-                  return (
-                    <Pressable
-                      key={n}
-                      testID={`swap-with-${n}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: same }}
-                      disabled={same}
-                      onPress={() => {
-                        setChoices(
-                          withChanges(choices, resolved, swapDays(resolved, swapMeal.id, day, n)),
-                        );
-                        setSwapSlot(null);
-                      }}
-                      className={cn(
-                        'rounded-2xl border border-border bg-surface p-4 active:bg-surface-muted',
-                        same && 'opacity-50',
-                      )}
-                    >
-                      <Text className="text-xs font-semibold text-text-muted">
-                        {t('builder.boxes.day', { day: n })} · {formatDayHeading(dates[n - 1])}
-                      </Text>
-                      <Text className="mt-0.5 text-sm font-bold text-text-primary">
-                        {box?.name}
-                      </Text>
-                      {same ? (
-                        <Text className="mt-0.5 text-xs text-text-muted">
-                          {t('builder.swap.sameBox')}
-                        </Text>
-                      ) : (
-                        <DishList items={box?.items ?? []} className="mt-1" />
-                      )}
-                    </Pressable>
-                  );
-                })
+            ? partnersOf(swapMeal.id).map((day) => {
+                const box = boxById.get(resolved[choiceKey(day, swapMeal.id)]);
+                return (
+                  <Pressable
+                    key={day}
+                    testID={`swap-with-${day}`}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setChoices(
+                        withChanges(choices, resolved, swapDays(resolved, swapMeal.id, weekday, day)),
+                      );
+                      setSwapSlot(null);
+                    }}
+                    className="rounded-2xl border border-border bg-surface p-4 active:bg-surface-muted"
+                  >
+                    <Text className="text-xs font-semibold text-text-muted">{dayName(day)}</Text>
+                    <Text className="mt-0.5 text-sm font-bold text-text-primary">{box?.name}</Text>
+                    <DishList items={box?.items ?? []} className="mt-1" />
+                  </Pressable>
+                );
+              })
             : null}
         </View>
       </Sheet>

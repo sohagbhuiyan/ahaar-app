@@ -4,7 +4,7 @@ import {
   bookableDates,
   buildPurchasePayload,
   buildQuotePayload,
-  copyDay,
+  choosableDays,
   dayPool,
   droppedChoices,
   fittingPresets,
@@ -13,10 +13,10 @@ import {
   monthGrid,
   nextStep,
   NO_ANSWERS,
-  patternDay,
   presetDates,
   purchaseKey,
   resolveChoices,
+  swapCandidates,
   stepForRefusal,
   swapDays,
   toggleDate,
@@ -31,7 +31,7 @@ const DINNER = 2;
 const slot = (id: number, name: string) => ({ id, name }) as BuilderBoxes['meals'][number];
 const box = (id: number) => ({ id, name: `Box ${id}`, items: [] }) as unknown as MealBox;
 
-/** The customer's own: any box on any day. */
+/** Every box on every day. */
 const own: BuilderBoxes = {
   meals: [slot(LUNCH, 'Lunch'), slot(DINNER, 'Dinner')],
   boxes: [box(10), box(11), box(12), box(20)],
@@ -138,46 +138,69 @@ describe('delivery dates', () => {
   });
 });
 
-describe('meal boxes', () => {
-  it('repeats the first seven delivery days: 12 days are 7 and then 5', () => {
-    expect(Array.from({ length: 12 }, (_, i) => patternDay(i))).toEqual([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5]);
+describe('closed weekdays', () => {
+  const range = { first: '2026-12-24', last: '2027-01-23' };
+  const noFriday = [1, 2, 3, 4, 6, 7];
 
-    const schedule = expandSchedule(run(12), [LUNCH], resolveChoices(own, run(12), { '1:1': 12 }));
+  it('never lands on a day nothing is cooked', () => {
+    // 25 December 2026 is a Friday.
+    expect(presetDates('everyDay', range, 3, noFriday)).toEqual(['2026-12-24', '2026-12-26', '2026-12-27']);
+    expect(bookableDates(['2026-12-25', '2026-12-26'], range, 5, noFriday)).toEqual(['2026-12-26']);
+  });
+
+  it('offers two quick choices that come to the same only once', () => {
+    expect(fittingPresets(range, 5, noFriday)).toEqual(['everyDay', 'workDays']);
+  });
+});
+
+describe('meal boxes', () => {
+  // Thursday 24 December: weekdays 4, 5, 6, 7, 1, 2, 3.
+  it('asks for each weekday once, with every date it stands for', () => {
+    const week = choosableDays(run(12));
+    expect(week.map((d) => d.weekday)).toEqual([4, 5, 6, 7, 1, 2, 3]);
+    expect(week[0].dates).toEqual(['2026-12-24', '2026-12-31']);
+  });
+
+  it('serves the same boxes every week', () => {
+    const schedule = expandSchedule(run(12), own, resolveChoices(own, run(12), { '4:1': 12 }));
     expect(schedule).toHaveLength(12);
-    expect(schedule[7]).toMatchObject({ day: 1, isRepeat: true, meals: [{ slotId: LUNCH, boxId: 12 }] });
+    expect(schedule[7]).toMatchObject({ weekday: 4, isRepeat: true, meals: [{ slotId: LUNCH, boxId: 12 }, { slotId: DINNER, boxId: 20 }] });
     expect(schedule[6].isRepeat).toBe(false);
   });
 
-  it("fills open meals the way the server does: by weekday, or varied for one's own", () => {
-    // Thursday, Friday, …, Monday is the fifth day.
-    expect(resolveChoices(plan, run(5), {})).toEqual({ '1:1': 11, '2:1': 11, '3:1': 11, '4:1': 11, '5:1': 10 });
-    expect(resolveChoices(own, run(4), {})).toMatchObject({ '1:1': 10, '2:1': 11, '3:1': 12, '4:1': 10, '4:2': 20 });
-    expect(dayPool(plan, LUNCH, '2026-12-28')).toEqual([10]);
+  it("fills open meals from that day's menu only", () => {
+    expect(resolveChoices(plan, run(5), {})).toEqual({ '4:1': 11, '5:1': 11, '6:1': 11, '7:1': 11, '1:1': 10 });
+    expect(resolveChoices(own, run(4), {})).toMatchObject({ '4:1': 10, '5:1': 11, '6:1': 12, '7:1': 10, '7:2': 20 });
+    expect(dayPool(plan, LUNCH, 1)).toEqual([10]);
   });
 
-  it('keeps choices by delivery day when the dates change', () => {
-    const choices = { '2:1': 10 };
-    expect(resolveChoices(plan, run(3), choices)['2:1']).toBe(10);
-    expect(resolveChoices(plan, run(3, 26), choices)['2:1']).toBe(10);
+  it('never keeps a box on a day that does not cook it', () => {
+    // Box 10 is cooked on Mondays only.
+    expect(resolveChoices(plan, run(5), { '4:1': 10 })['4:1']).toBe(11);
+    expect(droppedChoices(plan, run(5), { '4:1': 10, '1:1': 10, '2:1': 999 })).toBe(1);
   });
 
-  it('replaces a box that is gone and says how many', () => {
-    const choices = { '1:1': 999, '2:1': 11, '6:1': 999 };
-    expect(resolveChoices(own, run(3), choices)['1:1']).toBe(10);
-    expect(droppedChoices(own, 3, choices)).toBe(1);
+  it('leaves out a meal the plan does not serve that day', () => {
+    const lunchOnly = { ...own, options: [own.options[0], { day_number: 5, slot_id: DINNER, box_ids: [20], hidden_count: 0 }] };
+    const [thursday, friday] = expandSchedule(run(2), lunchOnly, resolveChoices(lunchOnly, run(2), {}));
+    expect(thursday.meals.map((m) => m.slotId)).toEqual([LUNCH]);
+    expect(friday.meals.map((m) => m.slotId)).toEqual([LUNCH, DINNER]);
   });
 
   it('swaps two days for one meal only, and remembers just those', () => {
     const resolved = resolveChoices(own, run(3), {});
-    const swapped = swapDays(resolved, LUNCH, 1, 3);
-    expect(swapped).toEqual({ ...resolved, '1:1': 12, '3:1': 10 });
-    expect(withChanges({}, resolved, swapped)).toEqual({ '1:1': 12, '3:1': 10 });
-    expect(swapDays(resolved, LUNCH, 1, 9)).toBe(resolved);
+    const swapped = swapDays(resolved, LUNCH, 4, 6);
+    expect(swapped).toEqual({ ...resolved, '4:1': 12, '6:1': 10 });
+    expect(withChanges({}, resolved, swapped)).toEqual({ '4:1': 12, '6:1': 10 });
+    expect(swapDays(resolved, LUNCH, 4, 9)).toBe(resolved);
   });
 
-  it('copies every meal of a day', () => {
-    const resolved = { '1:1': 12, '1:2': 20, '2:1': 10, '2:2': 21 };
-    expect(copyDay(resolved, [LUNCH, DINNER], 1, 2)).toEqual({ '1:1': 12, '1:2': 20, '2:1': 12, '2:2': 20 });
+  it('offers a swap only when each day cooks the other box too', () => {
+    const resolved = resolveChoices(own, run(3), {});
+    expect(swapCandidates(own, run(3), resolved, LUNCH, 4)).toEqual([5, 6]);
+    // Dinner is the same box everywhere; the plan's Monday box is Monday's only.
+    expect(swapCandidates(own, run(3), resolved, DINNER, 4)).toEqual([]);
+    expect(swapCandidates(plan, run(5), resolveChoices(plan, run(5), {}), LUNCH, 1)).toEqual([]);
   });
 
   it('reports a meal without any box, with what allergies hid', () => {
@@ -222,14 +245,14 @@ describe('payloads', () => {
     resolved: { '2:1': 11, '1:2': 20, '1:1': 10 },
   })!;
 
-  it('prices the own subscription with exact dates and a box per delivery day', () => {
+  it('prices the own subscription with exact dates and a box per weekday', () => {
     expect(quote).toEqual({
       custom: { type: 'classic', slot_ids: [LUNCH, DINNER], days: 3 },
       delivery_dates: dates,
       selections: [
-        { day: 1, slot_id: LUNCH, package_id: 10 },
-        { day: 1, slot_id: DINNER, package_id: 20 },
-        { day: 2, slot_id: LUNCH, package_id: 11 },
+        { weekday: 1, slot_id: LUNCH, package_id: 10 },
+        { weekday: 1, slot_id: DINNER, package_id: 20 },
+        { weekday: 2, slot_id: LUNCH, package_id: 11 },
       ],
       avoid_allergens: ['fish'],
     });

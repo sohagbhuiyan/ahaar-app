@@ -8,6 +8,7 @@ import {
   boxesQuery,
   buildQuotePayload,
   droppedChoices,
+  openWeekdays,
   resolveChoices,
   sourceDays,
 } from '@/lib/subscriptionBuilder';
@@ -43,7 +44,12 @@ export function useSubscriptionDraft() {
   const dates = useMemo(
     () =>
       menu
-        ? bookableDates(savedDates, { first: menu.first_date, last: menu.last_date }, days)
+        ? bookableDates(
+            savedDates,
+            { first: menu.first_date, last: menu.last_date },
+            days,
+            openWeekdays(menu),
+          )
         : [],
     [menu, savedDates, days],
   );
@@ -66,7 +72,7 @@ export function useSubscriptionDraft() {
     dates,
     resolved,
     /** Picks that are gone or no longer safe, and were replaced. */
-    replaced: menu ? droppedChoices(menu, days, choices) : 0,
+    replaced: menu ? droppedChoices(menu, dates, choices) : 0,
     quotePayload,
   };
 }

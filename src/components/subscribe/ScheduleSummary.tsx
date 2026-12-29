@@ -6,7 +6,7 @@ import { FoodImage } from '@/components/shared/FoodImage';
 import { Button } from '@/components/ui';
 import type { BuilderBoxes } from '@/lib/api/types/builder';
 import { formatDayHeading } from '@/lib/deliveries';
-import { expandSchedule, PATTERN_DAYS, type BoxChoices } from '@/lib/subscriptionBuilder';
+import { expandSchedule, type BoxChoices } from '@/lib/subscriptionBuilder';
 import { cn } from '@/lib/utils';
 
 import { BoxDetails, type OpenBox } from './BoxDetails';
@@ -19,19 +19,15 @@ interface Props {
 
 /**
  * Every delivery day with its boxes and the dishes in them. A tap on a box
- * opens it. The days that repeat the chosen ones stay folded away until asked for.
+ * opens it. The weeks that repeat the first one stay folded away until asked for.
  */
 export function ScheduleSummary({ menu, dates, resolved }: Props) {
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
   const [inside, setInside] = useState<OpenBox | null>(null);
 
-  const schedule = expandSchedule(
-    dates,
-    menu.meals.map((meal) => meal.id),
-    resolved,
-  );
-  const visible = showAll ? schedule : schedule.slice(0, PATTERN_DAYS);
+  const schedule = expandSchedule(dates, menu, resolved);
+  const visible = showAll ? schedule : schedule.filter((day) => !day.isRepeat);
   const hidden = schedule.length - visible.length;
   const boxById = new Map(menu.boxes.map((box) => [box.id, box]));
   const mealName = (id: number) => menu.meals.find((meal) => meal.id === id)?.name ?? '';
@@ -50,7 +46,7 @@ export function ScheduleSummary({ menu, dates, resolved }: Props) {
             </Text>
             {day.isRepeat ? (
               <Text className="text-xs font-semibold text-brand-700">
-                {t('builder.review.sameAsDay', { day: day.day })}
+                {t('builder.review.everyWeek', { day: t(`common.weekdays.long.${day.weekday}`) })}
               </Text>
             ) : null}
           </View>

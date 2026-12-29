@@ -14,6 +14,7 @@ import {
   GuestOrderSheet,
   MealExtras,
   LiveStatusPill,
+  ChangeMealSheet,
   MealSwapSheet,
   OfflineBanner,
   ScreenHeader,
@@ -105,6 +106,7 @@ export default function DeliveriesScreen() {
 
   /** The meal a sheet is currently open for — sheets are per meal, not per day. */
   const [swapFor, setSwapFor] = useState<Delivery | null>(null);
+  const [changeFor, setChangeFor] = useState<Delivery | null>(null);
   const [extraFor, setExtraFor] = useState<Delivery | null>(null);
   const [guestFor, setGuestFor] = useState<Delivery | null>(null);
 
@@ -205,6 +207,7 @@ export default function DeliveriesScreen() {
                 meals={meals}
                 extraMeals={extraOptions?.deliveries}
                 onSwap={setSwapFor}
+                onChangeMeal={setChangeFor}
                 onOrderExtra={setExtraFor}
                 onOrderGuest={setGuestFor}
               />
@@ -222,6 +225,10 @@ export default function DeliveriesScreen() {
           </>
         )}
       </ScrollView>
+
+      {changeFor ? (
+        <ChangeMealSheet deliveryId={changeFor.id} onClose={() => setChangeFor(null)} />
+      ) : null}
 
       {swapFor ? (
         <MealSwapSheet
@@ -351,6 +358,7 @@ function DayTimeline({
   meals,
   extraMeals,
   onSwap,
+  onChangeMeal,
   onOrderExtra,
   onOrderGuest,
 }: {
@@ -359,6 +367,7 @@ function DayTimeline({
   meals: Delivery[];
   extraMeals?: ExtraDelivery[];
   onSwap: (meal: Delivery) => void;
+  onChangeMeal: (meal: Delivery) => void;
   onOrderExtra: (meal: Delivery) => void;
   onOrderGuest: (meal: Delivery) => void;
 }) {
@@ -409,6 +418,7 @@ function DayTimeline({
                 delivery={meal}
                 last={index === meals.length - 1}
                 onSwap={() => onSwap(meal)}
+                onChangeMeal={() => onChangeMeal(meal)}
                 onOrderExtra={() => onOrderExtra(meal)}
                 onOrderGuest={() => onOrderGuest(meal)}
                 onTrack={() =>
@@ -439,6 +449,7 @@ function MealSlot({
   delivery,
   last,
   onSwap,
+  onChangeMeal,
   onOrderExtra,
   onOrderGuest,
   onTrack,
@@ -446,6 +457,7 @@ function MealSlot({
   delivery: Delivery;
   last: boolean;
   onSwap: () => void;
+  onChangeMeal: () => void;
   onOrderExtra: () => void;
   onOrderGuest: () => void;
   onTrack: () => void;
@@ -548,8 +560,20 @@ function MealSlot({
               </View>
             ) : null}
 
+            {delivery.can_change ? (
+              <Button
+                testID={`change-meal-${delivery.id}`}
+                label={t('account.changeMeal.action')}
+                accessibilityLabel={t('account.changeMeal.actionA11y', { slot: slotName })}
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onPress={onChangeMeal}
+              />
+            ) : null}
+
             {delivery.before_cutoff ? (
-              <View className="mt-4 flex-row gap-2">
+              <View className={cn('flex-row gap-2', delivery.can_change ? 'mt-2' : 'mt-4')}>
                 <Button
                   label={t('account.deliveries.swap')}
                   accessibilityLabel={t('account.deliveries.swapA11y', { slot: slotName })}

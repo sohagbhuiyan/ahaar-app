@@ -68,7 +68,7 @@ export interface BuilderMatches {
   custom: CustomOffer | null;
 }
 
-/** Which boxes may be put on a meal. `day_number` is an ISO weekday; null = any day. */
+/** The boxes cooked for a meal on an ISO weekday; null = every day. Only these can be chosen. */
 export interface BoxOption {
   day_number: number | null;
   slot_id: number;
@@ -83,6 +83,8 @@ export interface BuilderBoxes {
   boxes: MealBox[];
   /** Empty on a plan that still has an older dish menu: nothing to choose. */
   options: BoxOption[];
+  /** ISO weekdays that can be delivered: something suitable is cooked then. */
+  open_weekdays?: number[];
   /** Bookable range, YYYY-MM-DD. */
   first_date: string | null;
   last_date: string | null;
@@ -94,9 +96,9 @@ export interface CustomPlanInput {
   days: number;
 }
 
-/** A box for one meal of one of the first seven *delivery days* (not weekdays). */
+/** A box for one meal on an ISO weekday; the same every week. */
 export interface BoxSelection {
-  day: number;
+  weekday: number;
   slot_id: number;
   package_id: number;
 }
@@ -116,7 +118,7 @@ export type QuotePayload = PlanChoiceInput & {
 
 export interface QuoteDay {
   date: string;
-  /** 1..7, the choice this day serves. */
+  /** The ISO weekday whose choice this day serves. */
   pattern_day: number;
   is_repeat: boolean;
   meals: { slot_id: number; package_id: number | null }[];

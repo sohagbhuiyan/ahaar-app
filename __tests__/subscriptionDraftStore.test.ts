@@ -50,6 +50,12 @@ describe('the subscription draft', () => {
     expect(store()).not.toHaveProperty('plan');
   });
 
+  it('keeps a draft from before weekday menus, but has its boxes chosen again', async () => {
+    await AsyncStorage.setItem(KEY, JSON.stringify({ version: 2, state: { source: plan, dates: ['2026-12-24'], choices: { '1:1': 10 }, addressId: 7 } }));
+    await useCartStore.persist.rehydrate();
+    expect(store()).toMatchObject({ source: plan, dates: ['2026-12-24'], choices: {}, addressId: 7 });
+  });
+
   it('starts over for another plan and keeps going for the same one', () => {
     store().choosePlan(plan);
     store().setDates(['2026-12-24']);

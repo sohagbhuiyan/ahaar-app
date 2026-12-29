@@ -10,6 +10,7 @@
  *
  * Mirrors `MealSwapController` + `MealSwapService`.
  */
+import type { MealBox } from './builder';
 import type { DeliveryAddress, DeliverySlot } from './catalog';
 import type { MealSwapState, ServedBox } from './subscription';
 
@@ -24,6 +25,8 @@ export type SwapBlockedReason =
   | 'not_scheduled'
   | 'whole_box_only'
   | 'no_alternatives'
+  | 'not_on_menu'
+  | 'no_other_box'
   | 'outside_subscription';
 
 /** One scheduled meal, as either end of a swap. */
@@ -52,6 +55,22 @@ export interface DeliverySwapOptions extends SwapMeal {
   blocked_reason: SwapBlockedReason | null;
   blocked_message: string | null;
   targets: SwapTarget[];
+}
+
+/** GET /deliveries/{id}/box-options — what the kitchen cooks for this meal that day. */
+export interface BoxChangeOptions {
+  delivery_id: number;
+  /** YYYY-MM-DD */
+  delivery_date: string;
+  slot_name: string | null;
+  /** The box on it now. */
+  box_id: number | null;
+  cutoff_at: string | null;
+  can_change: boolean;
+  blocked_message: string | null;
+  boxes: MealBox[];
+  /** Boxes left out because of the customer's allergies. */
+  hidden_count: number;
 }
 
 /** POST /subscriptions/{id}/swaps — exchange two meals. */

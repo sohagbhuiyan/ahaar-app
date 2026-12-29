@@ -55,7 +55,8 @@
     "remaining_one": "Pick {{count}} more day",
     "remaining_other": "Pick {{count}} more days",
     "window": "Days can be picked up to a month ahead, until {{date}}.",
-    "windowLong": "This subscription is longer than a month, so you can pick days until {{date}}."
+    "windowLong": "This subscription is longer than a month, so you can pick days until {{date}}.",
+    "closed": "Nothing suitable is cooked on: {{days}}. Those days cannot be picked."
   },
   "type": {
     "title": "What kind of meals do you like?",
@@ -74,7 +75,7 @@
     "closeBody": "Without the foods you avoid, but with different meals, days or type.",
     "customBadge": "Build your own",
     "customTitle": "{{type}}, your way",
-    "customBody": "You choose the dates and a meal box for every meal. After 7 days your choices repeat.",
+    "customBody": "You choose the dates, and one meal box per meal from each day’s menu. The week then repeats.",
     "customCta": "Choose my days and boxes",
     "customUnavailable": "This type is not on sale yet for these answers.",
     "noBoxes": "We do not have a meal box without the foods you avoid for: {{meals}}.",
@@ -89,11 +90,9 @@
   },
   "boxes": {
     "chosen": "Chosen",
-    "day": "Day {{day}}",
-    "sameAs": "Same as another day",
     "swapDays": "Swap days",
-    "repeats": "Days {{from}} to {{to}} repeat these boxes in the same order.",
-    "nextDay": "Next: day {{day}}",
+    "repeats": "The same week repeats until all {{count}} days are delivered.",
+    "nextDay": "Next: {{day}}",
     "review": "Review my schedule",
     "skipToReview": "Use these boxes and review",
     "replaced_one": "{{count}} meal box you chose is no longer available or contains something you avoid. We picked another one, please check it.",
@@ -101,21 +100,23 @@
     "noneTitle": "No suitable meal box",
     "noneSafe": "We do not have a meal box without the foods you avoid for: {{meals}}.",
     "noneYet": "There is no meal box yet for: {{meals}}.",
-    "yours": "Your choice"
+    "yours": "Your choice",
+    "dayMenu": "What our kitchen cooks on {{day}}. Choose one box for each meal.",
+    "onDates": "You get it on: {{dates}}",
+    "noDay": "There is no weekly menu for these meals yet."
   },
   "swap": {
-    "title": "Swap {{meal}} of day {{day}}",
-    "body": "Pick a day. The two meal boxes trade places.",
-    "sameBox": "The same box as this day"
+    "title": "Swap {{meal}} of {{day}}",
+    "body": "Pick a day. The two boxes trade places. Only days that cook both boxes are shown."
   },
   "review": {
     "title": "Your schedule",
     "body": "Check your days and meal boxes before you pay.",
     "seeMenu": "See this plan's menu",
     "checkout": "Continue to checkout",
-    "sameAsDay": "Same as day {{day}}",
     "showAll_one": "Show {{count}} more day",
-    "showAll_other": "Show {{count}} more days"
+    "showAll_other": "Show {{count}} more days",
+    "everyWeek": "Same as every {{day}}"
   },
   "fix": {
     "allergies": "Check the foods I avoid",

@@ -124,8 +124,11 @@ export const useCartStore = create<CartState>()(
       // v2 holds answers, dates and boxes. An older draft was a plan with a
       // price and a start date, which cannot be bought as it was: only the
       // address still means the same.
-      version: 2,
-      migrate: (persisted) => {
+      // v3 keeps a box per weekday; v2 had one per delivery day, so its boxes
+      // are chosen again and the rest of the draft stays.
+      version: 3,
+      migrate: (persisted, version) => {
+        if (version === 2) return { ...(persisted as CartState), choices: {} };
         const { addressId } = (persisted ?? {}) as { addressId?: unknown };
         return { addressId: typeof addressId === 'number' ? addressId : null } as CartState;
       },

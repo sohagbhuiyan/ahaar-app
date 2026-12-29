@@ -6,9 +6,9 @@
  * backend); these rules exist so the screens show the same schedule while the
  * customer is still choosing.
  *
- * The one rule to know: boxes are chosen for the first seven *delivery days*,
- * then they repeat. The 8th chosen date serves day 1 again, whatever weekday
- * it falls on.
+ * The one rule to know: the admin decides which boxes are cooked on each weekday
+ * and meal, and the customer takes one of those. The week then repeats: every
+ * Monday serves the Monday choice.
  */
 import type {
   BoxSelection,
@@ -22,9 +22,6 @@ import type {
 import type { CreateSubscriptionPayload } from './api/types/subscription';
 import { addDays } from './deliveries';
 import { isoWeekdayForDate } from './utils';
-
-/** Delivery days chosen by the customer before the pattern repeats. */
-export const PATTERN_DAYS = 7;
 
 // ── The guided questions ─────────────────────────────────────────────────────
 
@@ -145,14 +142,21 @@ export function boxesQuery(source: PlanSource, answers: Answers, allergies: stri
 
 // ── Delivery dates ───────────────────────────────────────────────────────────
 
-/** Which of the seven chosen days the n-th delivery (from 0) serves. */
-export function patternDay(index: number): number {
-  return (index % PATTERN_DAYS) + 1;
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+
+/** The weekdays something suitable is cooked on: no delivery can fall on another. */
+export function openWeekdays(menu: BuilderBoxes): number[] {
+  return menu.open_weekdays ?? EVERY_DAY;
 }
 
-/** Days the customer chooses boxes for. */
-export function patternLength(days: number): number {
-  return Math.min(PATTERN_DAYS, days);
+/** The weekdays among the chosen dates, in the order they come, each with its dates. */
+export function choosableDays(dates: string[]): { weekday: number; dates: string[] }[] {
+  const days = new Map<number, string[]>();
+  for (const date of dates) {
+    const weekday = isoWeekdayForDate(date);
+    days.set(weekday, [...(days.get(weekday) ?? []), date]);
+  }
+  return [...days].map(([weekday, on]) => ({ weekday, dates: on }));
 }
 
 /**
@@ -169,9 +173,11 @@ export function bookableDates(
   dates: string[],
   range: { first: string | null; last: string | null },
   max: number,
+  open: number[] = EVERY_DAY,
 ): string[] {
   return [...new Set(dates)]
     .filter((d) => (!range.first || d >= range.first) && (!range.last || d <= range.last))
+    .filter((d) => open.includes(isoWeekdayForDate(d)))
     .sort()
     .slice(0, max);
 }
@@ -185,13 +191,14 @@ export const DATE_PRESETS = {
 } as const;
 export type DatePreset = keyof typeof DATE_PRESETS;
 
-/** The first `count` dates on the preset's weekdays; fewer when the range ends. */
+/** The first `count` dates on the preset's weekdays that are cooked on; fewer when the range ends. */
 export function presetDates(
   preset: DatePreset,
   range: { first: string; last: string },
   count: number,
+  open: number[] = EVERY_DAY,
 ): string[] {
-  const weekdays: readonly number[] = DATE_PRESETS[preset];
+  const weekdays: number[] = DATE_PRESETS[preset].filter((day) => open.includes(day));
   const dates: string[] = [];
   for (let date = range.first; date <= range.last && dates.length < count; date = addDays(date, 1)) {
     if (weekdays.includes(isoWeekdayForDate(date))) dates.push(date);
@@ -200,10 +207,19 @@ export function presetDates(
 }
 
 /** The presets that fill the subscription exactly before the booking window ends. */
-export function fittingPresets(range: { first: string; last: string }, days: number): DatePreset[] {
-  return (Object.keys(DATE_PRESETS) as DatePreset[]).filter(
-    (preset) => presetDates(preset, range, days).length === days,
-  );
+export function fittingPresets(
+  range: { first: string; last: string },
+  days: number,
+  open: number[] = EVERY_DAY,
+): DatePreset[] {
+  const seen = new Set<string>();
+  return (Object.keys(DATE_PRESETS) as DatePreset[]).filter((preset) => {
+    // With closed weekdays two presets can come to the same: offer it once.
+    const weekdays = DATE_PRESETS[preset].filter((day) => open.includes(day)).sort().join();
+    if (seen.has(weekdays) || presetDates(preset, range, days, open).length !== days) return false;
+    seen.add(weekdays);
+    return true;
+  });
 }
 
 /** `YYYY-MM` plus a number of months. */
@@ -227,58 +243,50 @@ export function monthGrid(month: string): (string | null)[][] {
 
 // ── Meal boxes ───────────────────────────────────────────────────────────────
 
-/** `"day:slotId"` → box id. The day is a pattern day (1..7), never a weekday. */
+/** `"weekday:slotId"` → box id. ISO weekday, 1 = Monday; the same every week. */
 export type BoxChoices = Record<string, number>;
 
-export const choiceKey = (day: number, slotId: number) => `${day}:${slotId}`;
+export const choiceKey = (weekday: number, slotId: number) => `${weekday}:${slotId}`;
 
 /** An older plan with a dish menu has nothing to choose. */
 export function hasBoxes(menu: BuilderBoxes): boolean {
   return menu.options.length > 0;
 }
 
-/** Every box the plan offers for a meal, on whichever weekday. */
-export function mealPool(menu: BuilderBoxes, slotId: number): number[] {
-  return [
-    ...new Set(menu.options.filter((o) => o.slot_id === slotId).flatMap((o) => o.box_ids)),
-  ];
+const optionsFor = (menu: BuilderBoxes, slotId: number, weekday: number) =>
+  menu.options.filter(
+    (o) => o.slot_id === slotId && (o.day_number === null || o.day_number === weekday),
+  );
+
+/** What the kitchen cooks for a meal on a weekday. Nothing else can be chosen. */
+export function dayPool(menu: BuilderBoxes, slotId: number, weekday: number): number[] {
+  return [...new Set(optionsFor(menu, slotId, weekday).flatMap((o) => o.box_ids))];
 }
 
-/** The boxes on the menu for a meal on this date; all of them if that weekday has none. */
-export function dayPool(menu: BuilderBoxes, slotId: number, date: string): number[] {
-  const weekday = isoWeekdayForDate(date);
-  const today = menu.options
-    .filter((o) => o.slot_id === slotId && (o.day_number === null || o.day_number === weekday))
-    .flatMap((o) => o.box_ids);
-  return today.length > 0 ? [...new Set(today)] : mealPool(menu, slotId);
+/** Boxes left out for the customer's allergies at a meal on a weekday. */
+export function hiddenOn(menu: BuilderBoxes, slotId: number, weekday: number): number {
+  return Math.max(0, ...optionsFor(menu, slotId, weekday).map((o) => o.hidden_count));
 }
 
-/** The box a meal gets when the customer picks none, as the server fills it in. */
-function defaultBox(menu: BuilderBoxes, slotId: number, day: number, date: string): number | null {
-  const pool = dayPool(menu, slotId, date);
-  if (pool.length === 0) return null;
-  // The customer's own subscription varies its defaults; a plan follows its menu.
-  const anyDay = menu.options.some((o) => o.slot_id === slotId && o.day_number === null);
-  return pool[anyDay ? (day - 1) % pool.length : 0];
+/** The meals served on a weekday: a plan may have, say, no breakfast on Fridays. */
+export function mealsOn(menu: BuilderBoxes, weekday: number) {
+  return menu.meals.filter((meal) => dayPool(menu, meal.id, weekday).length > 0);
 }
 
-/** Meals no box fits, with how many were left out for allergies. */
+/** Meals no box fits on any day, with how many were left out for allergies. */
 export function mealsWithoutBox(menu: BuilderBoxes): { slotId: number; hidden: number }[] {
   if (!hasBoxes(menu)) return [];
   return menu.meals
-    .filter((meal) => mealPool(menu, meal.id).length === 0)
+    .filter((meal) => EVERY_DAY.every((day) => dayPool(menu, meal.id, day).length === 0))
     .map((meal) => ({
       slotId: meal.id,
-      hidden: Math.max(
-        0,
-        ...menu.options.filter((o) => o.slot_id === meal.id).map((o) => o.hidden_count),
-      ),
+      hidden: Math.max(0, ...EVERY_DAY.map((day) => hiddenOn(menu, meal.id, day))),
     }));
 }
 
 /**
- * The box of every meal of the chosen days: the customer's pick while it is
- * still on offer, else the default.
+ * The box of every meal of the chosen weekdays: the customer's pick while it is
+ * on that day's menu, else one of that day's boxes, going round them for variety.
  */
 export function resolveChoices(
   menu: BuilderBoxes,
@@ -286,31 +294,26 @@ export function resolveChoices(
   choices: BoxChoices,
 ): BoxChoices {
   const resolved: BoxChoices = {};
-  if (!hasBoxes(menu)) return resolved;
-
-  dates.slice(0, PATTERN_DAYS).forEach((date, index) => {
-    const day = index + 1;
-    for (const meal of menu.meals) {
-      const key = choiceKey(day, meal.id);
-      const picked = choices[key];
-      const box = mealPool(menu, meal.id).includes(picked)
-        ? picked
-        : defaultBox(menu, meal.id, day, date);
-      if (box !== null) resolved[key] = box;
+  choosableDays(dates).forEach(({ weekday }, index) => {
+    for (const meal of mealsOn(menu, weekday)) {
+      const key = choiceKey(weekday, meal.id);
+      const pool = dayPool(menu, meal.id, weekday);
+      resolved[key] = pool.includes(choices[key]) ? choices[key] : pool[index % pool.length];
     }
   });
   return resolved;
 }
 
-/** How many of the customer's picks are gone or no longer safe for them. */
-export function droppedChoices(menu: BuilderBoxes, days: number, choices: BoxChoices): number {
+/** How many of the customer's picks left that day's menu or are no longer safe for them. */
+export function droppedChoices(menu: BuilderBoxes, dates: string[], choices: BoxChoices): number {
   if (!hasBoxes(menu)) return 0;
+  const chosen = choosableDays(dates).map((day) => day.weekday);
   return Object.entries(choices).filter(([key, box]) => {
-    const [day, slotId] = key.split(':').map(Number);
+    const [weekday, slotId] = key.split(':').map(Number);
     return (
-      day <= patternLength(days) &&
+      chosen.includes(weekday) &&
       menu.meals.some((meal) => meal.id === slotId) &&
-      !mealPool(menu, slotId).includes(box)
+      !dayPool(menu, slotId, weekday).includes(box)
     );
   }).length;
 }
@@ -325,7 +328,7 @@ export function withChanges(
   return { ...choices, ...Object.fromEntries(changed) };
 }
 
-/** Two days trade their box for one meal. Pass resolved choices. */
+/** Two weekdays trade their box for one meal. Pass resolved choices. */
 export function swapDays(
   choices: BoxChoices,
   slotId: number,
@@ -337,45 +340,61 @@ export function swapDays(
   return { ...choices, [a]: choices[b], [b]: choices[a] };
 }
 
-/** "Same as day 2": every meal of `from`, also on `to`. Pass resolved choices. */
-export function copyDay(
-  choices: BoxChoices,
-  slotIds: number[],
-  from: number,
-  to: number,
-): BoxChoices {
-  const next = { ...choices };
-  for (const slotId of slotIds) {
-    const box = choices[choiceKey(from, slotId)];
-    if (box !== undefined) next[choiceKey(to, slotId)] = box;
-  }
-  return next;
+/**
+ * The weekdays a meal can trade with: another box there, and each of the two is
+ * also on the other day's menu. Pass resolved choices.
+ */
+export function swapCandidates(
+  menu: BuilderBoxes,
+  dates: string[],
+  resolved: BoxChoices,
+  slotId: number,
+  weekday: number,
+): number[] {
+  const own = resolved[choiceKey(weekday, slotId)];
+  return choosableDays(dates)
+    .map((day) => day.weekday)
+    .filter((day) => {
+      const other = resolved[choiceKey(day, slotId)];
+      return (
+        day !== weekday &&
+        own !== undefined &&
+        other !== undefined &&
+        other !== own &&
+        dayPool(menu, slotId, day).includes(own) &&
+        dayPool(menu, slotId, weekday).includes(other)
+      );
+    });
 }
 
 export interface ScheduledDay {
   date: string;
-  /** Which of the seven chosen days it serves. */
-  day: number;
+  weekday: number;
+  /** The same weekday came before, so this day serves the same boxes. */
   isRepeat: boolean;
   /** `boxId` is null on an older plan with a dish menu. */
   meals: { slotId: number; boxId: number | null }[];
 }
 
-/** The whole subscription, day by day: the chosen days, then the repeats. */
+/** The whole subscription, date by date: each weekday serves the same boxes every week. */
 export function expandSchedule(
   dates: string[],
-  slotIds: number[],
+  menu: BuilderBoxes,
   resolved: BoxChoices,
 ): ScheduledDay[] {
-  return dates.map((date, index) => {
-    const day = patternDay(index);
+  const seen = new Set<number>();
+  return dates.map((date) => {
+    const weekday = isoWeekdayForDate(date);
+    const isRepeat = seen.has(weekday);
+    seen.add(weekday);
+    const meals = hasBoxes(menu) ? mealsOn(menu, weekday) : menu.meals;
     return {
       date,
-      day,
-      isRepeat: index >= PATTERN_DAYS,
-      meals: slotIds.map((slotId) => ({
-        slotId,
-        boxId: resolved[choiceKey(day, slotId)] ?? null,
+      weekday,
+      isRepeat,
+      meals: meals.map((meal) => ({
+        slotId: meal.id,
+        boxId: resolved[choiceKey(weekday, meal.id)] ?? null,
       })),
     };
   });
@@ -402,10 +421,10 @@ export function validBuilderStep(
 export function toSelections(resolved: BoxChoices): BoxSelection[] {
   return Object.entries(resolved)
     .map(([key, packageId]) => {
-      const [day, slotId] = key.split(':').map(Number);
-      return { day, slot_id: slotId, package_id: packageId };
+      const [weekday, slotId] = key.split(':').map(Number);
+      return { weekday, slot_id: slotId, package_id: packageId };
     })
-    .sort((a, b) => a.day - b.day || a.slot_id - b.slot_id);
+    .sort((a, b) => a.weekday - b.weekday || a.slot_id - b.slot_id);
 }
 
 /** Null while something is still open, so no half-made subscription is priced. */

@@ -245,5 +245,15 @@
     "waitingBody": "You chose cash on delivery. We check your plan and accept it, then send you a notification. You do not need to pay anything now.",
     "dueTitle": "Have {{amount}} in cash ready",
     "dueBody": "You pay the driver once, with your next meal. Please have the exact amount ready."
+  },
+  "changeMeal": {
+    "action": "Change meal",
+    "actionA11y": "Choose another box for {{slot}}",
+    "title": "Choose another box",
+    "body": "What the kitchen cooks for {{when}}. Only this day changes.",
+    "save": "Save this choice",
+    "done": "Done. {{box}} comes on {{date}}.",
+    "until": "You can change it until {{time}}.",
+    "nothing": "This meal cannot be changed"
   }
 }

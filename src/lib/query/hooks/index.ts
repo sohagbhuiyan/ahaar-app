@@ -31,7 +31,8 @@ export { useQuota, useQuotaForDate, remainingFor } from './useQuota';
 export {
   useSubscriptionSchedule,
   useSwapOptions,
-
+  useBoxChangeOptions,
+  useChangeBox,
   useSwapHistory,
   useApplyMealSwap,
   swapError,
