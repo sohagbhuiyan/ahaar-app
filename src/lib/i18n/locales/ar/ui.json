@@ -77,5 +77,15 @@
         "alt": "طبق حلوى مقدّم بعناية"
       }
     }
+  },
+  "appUpdate": {
+    "title": "يتوفر إصدار جديد من AHAAR",
+    "body": "حدّث التطبيق من Google Play للحصول على آخر التحسينات.",
+    "requiredTitle": "يرجى تحديث AHAAR",
+    "requiredBody": "لم يعد هذا الإصدار يعمل. حدّث التطبيق من Google Play للمتابعة.",
+    "versions": "إصدارك: {{installed}} · الإصدار الجديد: {{latest}}",
+    "update": "تحديث",
+    "later": "لاحقًا",
+    "openFailed": "تعذّر فتح Google Play. افتح متجر Play وابحث عن AHAAR."
   }
 }

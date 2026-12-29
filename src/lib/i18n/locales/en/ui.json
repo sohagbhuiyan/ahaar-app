@@ -65,5 +65,15 @@
         "alt": "A plated dessert"
       }
     }
+  },
+  "appUpdate": {
+    "title": "A new version of AHAAR is available",
+    "body": "Update from Google Play to get the latest improvements.",
+    "requiredTitle": "Please update AHAAR",
+    "requiredBody": "This version no longer works. Update from Google Play to continue.",
+    "versions": "Your version: {{installed}} · New version: {{latest}}",
+    "update": "Update",
+    "later": "Later",
+    "openFailed": "Google Play didn't open. Please open the Play Store and search for AHAAR."
   }
 }

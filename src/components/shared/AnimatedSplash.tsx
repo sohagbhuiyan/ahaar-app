@@ -77,7 +77,7 @@ function hideNativeSplash() {
  * With "reduce motion" on, the ripples and spring are skipped and the splash
  * is brief. Taps pass straight through while it fades out.
  */
-export function AnimatedSplash() {
+export function AnimatedSplash({ onFinished }: { onFinished?: () => void }) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const authHydrated = useAuthHydrated();
@@ -139,9 +139,12 @@ export function AnimatedSplash() {
 
     const duration = reduceMotion ? 200 : EXIT_MS;
     exit.value = withTiming(1, { duration, easing: Easing.in(Easing.cubic) });
-    const timer = setTimeout(() => setFinished(true), duration + 50);
+    const timer = setTimeout(() => {
+      setFinished(true);
+      onFinished?.();
+    }, duration + 50);
     return () => clearTimeout(timer);
-  }, [leaving, reduceMotion, exit]);
+  }, [leaving, reduceMotion, exit, onFinished]);
 
   const rootStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
   const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }] }));

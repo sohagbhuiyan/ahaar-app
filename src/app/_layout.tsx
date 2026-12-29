@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Toaster } from "sonner-native";
 
 import { AnimatedSplash } from "@/components/shared/AnimatedSplash";
+import { AppUpdatePrompt } from "@/components/shared/AppUpdatePrompt";
 import { AuthGate } from "@/components/shared/AuthGate";
 import { CardChoiceProvider } from "@/components/shared/CardChoiceSheet";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -102,6 +103,9 @@ function RootLayout() {
       RNStatusBar.setBackgroundColor('transparent');
     }
   }, []);
+
+  const [splashGone, setSplashGone] = useState(false);
+  const handleSplashFinished = useCallback(() => setSplashGone(true), []);
 
   if (!languageHydrated || restarting) return null;
 
@@ -216,6 +220,9 @@ function RootLayout() {
                 a push into fresh data + an in-app toast, and opens the
                 order or meal a tapped notification is about. */}
             <PushNotifications />
+
+            {/* "A new version is available", when the admin says so. */}
+            <AppUpdatePrompt ready={splashGone} />
                       </CardChoiceProvider>
           </BottomSheetModalProvider>
 
@@ -236,7 +243,7 @@ function RootLayout() {
           {/* Last, so it covers everything — sheets and toasts included —
               until the app is ready, then fades away. Inside the query
               provider: it waits for the persisted cache to restore. */}
-          <AnimatedSplash />
+          <AnimatedSplash onFinished={handleSplashFinished} />
         </QueryProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

@@ -65,5 +65,15 @@
         "alt": "প্লেটে সাজানো একটি ডেজার্ট"
       }
     }
+  },
+  "appUpdate": {
+    "title": "AHAAR-এর নতুন ভার্সন এসেছে",
+    "body": "নতুন সুবিধাগুলো পেতে Google Play থেকে আপডেট করুন।",
+    "requiredTitle": "AHAAR আপডেট করুন",
+    "requiredBody": "এই ভার্সনটি আর কাজ করবে না। চালিয়ে যেতে Google Play থেকে আপডেট করুন।",
+    "versions": "আপনার ভার্সন: {{installed}} · নতুন ভার্সন: {{latest}}",
+    "update": "আপডেট করুন",
+    "later": "পরে",
+    "openFailed": "Google Play খোলেনি। Play Store খুলে AHAAR লিখে খুঁজুন।"
   }
 }
