@@ -79,10 +79,15 @@ export default function RenewPlanScreen() {
   // Where the next cycle goes, once changed here: one address, and per meal its own
   // one or null (with the rest). Until then the server keeps this cycle's addresses.
   const [where, setWhere] = useState<{ addressId: number; own: Record<number, number | null> } | null>(null);
-  const addressId = where?.addressId ?? null;
-  const mealRows = where
-    ? Object.entries(where.own).map(([slot, own]) => ({ slot_id: Number(slot), address_id: own ?? where.addressId }))
-    : undefined;
+  // One deleted since it was chosen no longer counts.
+  const saved = (addr: number | null | undefined) =>
+    addr != null && (!addresses || addresses.some((a) => a.id === addr)) ? addr : null;
+  const fallbackId = addresses?.find((a) => a.is_default)?.id ?? addresses?.[0]?.id ?? null;
+  const addressId = where ? (saved(where.addressId) ?? fallbackId) : null;
+  const mealRows =
+    where && addressId !== null
+      ? Object.entries(where.own).map(([slot, own]) => ({ slot_id: Number(slot), address_id: saved(own) ?? addressId }))
+      : undefined;
   // Priced by the server for the chosen address; until one is chosen, for the plan's own.
   const { data: ctx, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useRenewal(
     id,
@@ -162,7 +167,7 @@ export default function RenewPlanScreen() {
   // A restart may begin later than the server's earliest day, never earlier.
   const startDate = ctx.restart && chosenStart && chosenStart >= minStart ? chosenStart : minStart;
   const effectiveAddressId =
-    addressId ?? ctx.address_id ?? addresses?.find((a) => a.is_default)?.id ?? addresses?.[0]?.id ?? null;
+    addressId ?? saved(ctx.address_id) ?? fallbackId;
   const deadline = ctx.deadline_at
     ? formatDate(ctx.deadline_at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     : null;
@@ -170,7 +175,7 @@ export default function RenewPlanScreen() {
   // Without a readable list the server uses the default address.
   const addressChosen = effectiveAddressId !== null || !!addressesFailed;
   const own = Object.fromEntries(
-    ctx.meals.map((m) => [m.id, where ? (where.own[m.id] ?? null) : m.address_id]),
+    ctx.meals.map((m) => [m.id, saved(where ? where.own[m.id] : m.address_id)]),
   );
   const setMain = (id: number) => setWhere({ addressId: id, own });
   const setMeal = (mealId: number, id: number | null) => {

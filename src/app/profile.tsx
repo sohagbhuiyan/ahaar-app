@@ -18,7 +18,6 @@ import {
 } from '@/components/shared';
 import { AccountStandingNotice } from '@/components/shared/DuesNotice';
 import {
-  AlertDialog,
   Avatar,
   Badge,
   Button,
@@ -45,6 +44,7 @@ import {
   humanise,
 } from '@/lib/constants/diet';
 import { formatAddress } from '@/components/shared/AddressPicker';
+import { DeleteAddressDialog } from '@/components/shared/DeleteAddressDialog';
 import { ConnectedAccountsCard } from '@/components/shared/ConnectedAccountsCard';
 import { LegalLinksCard } from '@/components/shared/LegalLinksCard';
 import { LanguagePicker } from '@/components/shared/LanguagePicker';
@@ -53,7 +53,6 @@ import {
   useChangeLocation,
   useCurrentLocation,
   useDeleteAccount,
-  useDeleteAddress,
   useDeliverySlots,
   useIsSignedIn,
   useLogout,
@@ -137,7 +136,6 @@ export default function ProfileScreen() {
   // The default address is the delivery location shown on Home, so switching
   // it here goes through the same path as the Home location sheet.
   const { selectAddress, pendingAddressId } = useChangeLocation();
-  const deleteAddress = useDeleteAddress();
 
   const logout = useLogout({ onSuccess: () => router.replace('/(tabs)') });
   const deleteAccount = useDeleteAccount({
@@ -676,30 +674,7 @@ export default function ProfileScreen() {
         onClose={() => setAddressForm({ open: false })}
       />
 
-      <AlertDialog
-        open={pendingDelete !== null}
-        onClose={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (!pendingDelete) return;
-          deleteAddress.mutate(pendingDelete.id, {
-            onSuccess: () => {
-              setPendingDelete(null);
-              toast.success(t('profile.toast.addressDeleted'));
-            },
-            onError: (e) => {
-              setPendingDelete(null);
-              toast.error(
-                isApiError(e) ? e.message : t('profile.toast.addressDeleteFailed'),
-              );
-            },
-          });
-        }}
-        title={t('profile.addresses.deleteTitle')}
-        description={pendingDelete ? formatAddress(pendingDelete) : undefined}
-        confirmLabel={t('common.actions.delete')}
-        destructive
-        loading={deleteAddress.isPending}
-      />
+      <DeleteAddressDialog address={pendingDelete} onClose={() => setPendingDelete(null)} />
 
       <Sheet
         open={deleteSheetOpen}

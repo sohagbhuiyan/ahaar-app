@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
@@ -5,6 +6,8 @@ import { Badge, Button } from '@/components/ui';
 import type { Address } from '@/lib/api/types/catalog';
 import { composeAddress } from '@/lib/location/address';
 import { cn } from '@/lib/utils';
+
+import { DeleteAddressDialog } from './DeleteAddressDialog';
 
 interface Props {
   addresses: Address[];
@@ -27,6 +30,9 @@ export function formatAddress(address: Address): string {
  * empty list is not a blocker — the backend falls back to the customer's
  * default, and orders without one are still accepted. The empty state
  * therefore invites rather than demands.
+ *
+ * Each address can be deleted here, so a long list can be tidied where it is
+ * in the way. The caller's `value` may then name an address that is gone.
  */
 export function AddressPicker({
   addresses,
@@ -36,6 +42,8 @@ export function AddressPicker({
   className,
 }: Props) {
   const { t } = useTranslation();
+  const [deleting, setDeleting] = useState<Address | null>(null);
+
   if (addresses.length === 0) {
     return (
       <View className={cn('rounded-2xl bg-surface-muted px-4 py-4', className)}>
@@ -78,9 +86,21 @@ export function AddressPicker({
               </Text>
               {address.is_default ? <Badge label={t('location.addressPicker.default')} variant="muted" /> : null}
             </View>
-            <Text numberOfLines={2} className="mt-0.5 text-xs text-text-muted">
-              {formatAddress(address)}
-            </Text>
+            <View className="flex-row items-center justify-between gap-2">
+              <Text numberOfLines={2} className="mt-0.5 flex-1 text-xs text-text-muted">
+                {formatAddress(address)}
+              </Text>
+              <Pressable
+                testID={`delete-address-${address.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={t('location.addressPicker.delete', { name: address.label ?? address.line1 })}
+                hitSlop={8}
+                onPress={() => setDeleting(address)}
+                className="min-h-9 justify-center ps-3"
+              >
+                <Text className="text-xs font-semibold text-danger">{t('common.actions.delete')}</Text>
+              </Pressable>
+            </View>
           </Pressable>
         );
       })}
@@ -95,6 +115,8 @@ export function AddressPicker({
           onPress={onAdd}
         />
       ) : null}
+
+      <DeleteAddressDialog address={deleting} onClose={() => setDeleting(null)} />
     </View>
   );
 }

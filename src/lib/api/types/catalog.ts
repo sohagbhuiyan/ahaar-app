@@ -252,6 +252,8 @@ export interface Address {
   lng: number | null;
   instructions: string | null;
   is_default: boolean;
+  /** A plan still takes meals here; it keeps doing so when the address is deleted. */
+  used_by_plan?: boolean;
   /** Server-composed one-liner, e.g. "8228 King Fahd Rd, Al Olaya, Riyadh 12211-2121". */
   formatted: string;
 }

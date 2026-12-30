@@ -109,7 +109,7 @@ export default function CheckoutScreen() {
     addresses?.find((a) => a.id === addressId)?.id ??
     addresses?.find((a) => a.is_default)?.id ??
     addresses?.[0]?.id ??
-    addressId;
+    (addresses ? null : addressId);
 
   // An address deleted since it was picked no longer counts.
   const mealAddresses = Object.fromEntries(

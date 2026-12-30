@@ -183,7 +183,8 @@
   "addressPicker": {
     "empty": "No saved address yet. We'll use the one on your account if you have one.",
     "default": "Default",
-    "addAnother": "Add another address"
+    "addAnother": "Add another address",
+    "delete": "Delete {{name}}"
   },
   "deliveryBlock": {
     "title": "Delivering to"

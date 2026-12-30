@@ -183,7 +183,8 @@
   "addressPicker": {
     "empty": "لا يوجد عنوان محفوظ بعد. سنستخدم العنوان المسجل في حسابك إن وُجد.",
     "default": "الافتراضي",
-    "addAnother": "إضافة عنوان آخر"
+    "addAnother": "إضافة عنوان آخر",
+    "delete": "حذف {{name}}"
   },
   "deliveryBlock": {
     "title": "التوصيل إلى"

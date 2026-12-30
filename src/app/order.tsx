@@ -115,7 +115,8 @@ export default function InstantOrderScreen() {
   // charge, so it is what the screen shows; the local sum is only a fallback
   // for a visitor who has not signed in yet.
   const effectiveAddressId =
-    addressId ??
+    // One deleted since it was picked no longer counts.
+    (addresses && !addresses.some((a) => a.id === addressId) ? null : addressId) ??
     addresses?.find((a) => a.is_default)?.id ??
     addresses?.[0]?.id ??
     null;

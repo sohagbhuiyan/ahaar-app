@@ -14,6 +14,7 @@ import type {
   UpdateProfilePayload,
   User,
 } from '../../api/types/auth';
+import type { Address } from '../../api/types/catalog';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useCartStore, useInstantOrderStore } from '../../store';
 import { clearPrivateQueries } from '../session';
@@ -117,7 +118,11 @@ export function useCreateAddress() {
 
   return useMutation({
     mutationFn: profileApi.createAddress,
-    onSuccess: () => {
+    onSuccess: (address) => {
+      // At once: whoever saved it selects it before the list is read again.
+      queryClient.setQueryData<Address[]>(queryKeys.profile.addresses(), (list) =>
+        list && !list.some((a) => a.id === address.id) ? [...list, address] : list,
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.profile.addresses() });
     },
   });
@@ -145,8 +150,14 @@ export function useDeleteAddress() {
 
   return useMutation({
     mutationFn: profileApi.deleteAddress,
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<Address[]>(queryKeys.profile.addresses(), (list) =>
+        list?.filter((a) => a.id !== id),
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.profile.addresses() });
+      // The default may have moved on; the renew screen starts from the saved ones.
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile.me() });
+      queryClient.invalidateQueries({ queryKey: ['subscription', 'renewal'] });
     },
   });
 }

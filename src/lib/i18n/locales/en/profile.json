@@ -93,7 +93,9 @@
     "empty": "No saved addresses yet. Add one so we know where to deliver.",
     "shortAddress": "Short address: {{code}}",
     "deliverHere": "Deliver here",
-    "deleteTitle": "Delete this address?"
+    "deleteTitle": "Delete this address?",
+    "deleteOrdersKeep": "Orders already placed keep their address.",
+    "deletePlanKeeps": "A plan of yours still delivers here, and deleting the address does not change that. To move its meals, change the address in your subscription."
   },
   "connected": {
     "title": "Connected accounts",

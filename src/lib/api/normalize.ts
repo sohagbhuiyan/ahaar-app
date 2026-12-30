@@ -383,6 +383,7 @@ export function normalizeAddress(raw: Raw): Address {
     district_id: toNullableNumber(raw.district_id),
     unavailable_reason: (raw.unavailable_reason as string | null) ?? null,
     is_default: Boolean(raw.is_default),
+    used_by_plan: raw.used_by_plan === true,
   };
 }
 
