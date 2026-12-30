@@ -73,6 +73,7 @@ const ctx = (over: Partial<RenewalContext> = {}): RenewalContext => ({
     { id: 2, name: '15-day lunch', duration_days: 15, price: 94.95, is_current: false },
   ],
   address_id: 5,
+  meals: [],
   proposed_start: '2026-12-05',
   proposed_end: '2026-12-11',
   deadline_at: '2026-12-05T09:00:00+03:00',
@@ -246,7 +247,7 @@ describe('renew screen', () => {
     mockGetRenewal.mockResolvedValue(ctx());
     await show();
     await fireEvent.press(await screen.findByTestId('renew-plan-2'));
-    await waitFor(() => expect(mockGetRenewal).toHaveBeenCalledWith('10', 2, undefined));
+    await waitFor(() => expect(mockGetRenewal).toHaveBeenCalledWith('10', 2, undefined, undefined));
   });
 
   it('pays by bKash / Nagad over WhatsApp', async () => {
@@ -312,8 +313,38 @@ describe('renew screen', () => {
 
     await fireEvent.press(screen.getByText('Office'));
     expect(await screen.findByTestId('renew-unavailable')).toBeTruthy();
-    expect(mockGetRenewal).toHaveBeenLastCalledWith('10', undefined, 6);
+    expect(mockGetRenewal).toHaveBeenLastCalledWith('10', undefined, 6, []);
     expect(screen.queryByTestId('renew-delivery')).toBeNull();
     expect(screen.getByTestId('renew-submit').props.accessibilityState.disabled).toBe(true);
+  });
+});
+
+describe('renewing with two addresses', () => {
+  const meal = (id: number, name: string, address_id: number | null) => ({ id, name, start_time: '12:00', end_time: '14:00', address_id });
+
+  it('keeps lunch at the office when the main address stays, and can send dinner there instead', async () => {
+    jest.clearAllMocks();
+    useAuthStore.setState({ token: 't' } as never);
+    mockGetRenewal.mockResolvedValue(ctx({ meals: [meal(1, 'Lunch', 6), meal(2, 'Dinner', null)] }));
+    mockRenew.mockResolvedValue({ kind: 'checkout', checkoutUrl: 'https://pay.test/1' });
+    await render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
+        <RenewPlanScreen />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId('meal-address-1')).toHaveTextContent(/Office/);
+    expect(screen.getByTestId('meal-address-2')).toHaveTextContent(/Same/i);
+
+    await fireEvent.press(screen.getByTestId('meal-address-1'));
+    await fireEvent.press(await screen.findByTestId('same-address'));
+    await fireEvent.press(screen.getByTestId('meal-address-2'));
+    await fireEvent.press((await screen.findAllByText(/Office/)).at(-1)!);
+    await waitFor(() => expect(screen.getByTestId('meal-address-2')).toHaveTextContent(/Office/));
+
+    const rows = [{ slot_id: 1, address_id: 5 }, { slot_id: 2, address_id: 6 }];
+    await waitFor(() => expect(mockGetRenewal).toHaveBeenLastCalledWith('10', undefined, 5, rows));
+    await fireEvent.press(screen.getByTestId('renew-submit'));
+    await waitFor(() => expect(mockRenew).toHaveBeenCalled());
+    expect(mockRenew.mock.calls[0][1]).toMatchObject({ address_id: 5, addresses: rows });
   });
 });

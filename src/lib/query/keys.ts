@@ -75,8 +75,8 @@ export const queryKeys = {
     /** Upcoming meals that take extra food, with what is already on them. */
     extraOptions: (id: string | number) => ['subscription', 'extra-options', String(id)] as const,
     /** The renew / restart screen, priced for one plan (0 = the server's pick). */
-    renewal: (id: string | number, planId?: number, addressId?: number) =>
-      ['subscription', 'renewal', String(id), planId ?? 0, addressId ?? 0] as const,
+    renewal: (id: string | number, planId?: number, addressId?: number, addresses?: { slot_id: number; address_id: number }[]) =>
+      ['subscription', 'renewal', String(id), planId ?? 0, addressId ?? 0, addresses ?? []] as const,
   },
 
   /** Entitlement quota (per item, per week). Not kitchen capacity. */

@@ -2,18 +2,18 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 
 import {
   AddressFormSheet,
   AddressPicker,
+  MealAddressPicker,
   OfflineBanner,
   PaymentMethodPicker,
   ScreenHeader,
 } from '@/components/shared';
-import { formatAddress } from '@/components/shared/AddressPicker';
 import { AccountNoticeCard, DuesRefusalCard } from '@/components/shared/DuesNotice';
 import { ChargeSummary } from '@/components/subscribe/ChargeSummary';
 import { ScheduleSummary } from '@/components/subscribe/ScheduleSummary';
@@ -24,7 +24,6 @@ import {
   ErrorState,
   InlineError,
   Separator,
-  Sheet,
   Skeleton,
   SkeletonCard,
 } from '@/components/ui';
@@ -59,7 +58,6 @@ import {
   useSubscriptionQuote,
 } from '@/lib/query/hooks';
 import { queryKeys } from '@/lib/query/keys';
-import { slotWindow } from '@/lib/slots';
 import { useAuthPromptStore, useCartStore } from '@/lib/store';
 import {
   buildPurchasePayload,
@@ -100,8 +98,6 @@ export default function CheckoutScreen() {
   const resumeAfterLogin = useCartStore((s) => s.resumeAfterLogin);
 
   const { data: addresses, isError: addressesFailed } = useAddresses();
-  /** The meal whose address is being chosen. */
-  const [mealSheet, setMealSheet] = useState<number | null>(null);
   /** Who the new address is for: every meal, or one. */
   const [addressFormFor, setAddressFormFor] = useState<'all' | number | null>(null);
 
@@ -289,11 +285,8 @@ export default function CheckoutScreen() {
 
   const addAddress = (target: 'all' | number) => {
     if (!signedIn) resumeAfterLogin();
-    setMealSheet(null);
     requireAuth(() => setAddressFormFor(target), t('ordering.authReason.saveAddress'));
   };
-
-  const sheetMeal = meals.find((meal) => meal.id === mealSheet);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -411,49 +404,16 @@ export default function CheckoutScreen() {
                 onAdd={() => addAddress('all')}
               />
 
-              {signedIn && meals.length > 1 && (addresses ?? []).length > 0 ? (
-                <View className="mt-4">
-                  <Text className="text-sm font-bold text-text-primary">
-                    {t('builder.checkout.perMeal')}
-                  </Text>
-                  <Text className="mb-2 mt-0.5 text-xs text-text-muted">
-                    {t('builder.checkout.perMealHint')}
-                  </Text>
-                  <View className="overflow-hidden rounded-2xl border border-border">
-                    {meals.map((meal, index) => {
-                      const own = addresses?.find(
-                        (a) => a.id === mealAddresses[meal.id] && a.id !== effectiveAddressId,
-                      );
-                      return (
-                        <Pressable
-                          key={meal.id}
-                          testID={`meal-address-${meal.id}`}
-                          accessibilityRole="button"
-                          onPress={() => setMealSheet(meal.id)}
-                          className={`min-h-14 flex-row items-center gap-3 bg-surface px-4 py-3 active:bg-surface-muted ${index > 0 ? 'border-t border-border' : ''}`}
-                        >
-                          <View className="flex-1">
-                            <Text className="text-sm font-semibold text-text-primary">
-                              {meal.name}
-                              <Text className="text-xs font-normal text-text-muted">
-                                {'  '}
-                                {slotWindow(meal)}
-                              </Text>
-                            </Text>
-                            <Text numberOfLines={1} className="mt-0.5 text-xs text-text-secondary">
-                              {own
-                                ? (own.label ?? formatAddress(own))
-                                : t('builder.checkout.sameAddress')}
-                            </Text>
-                          </View>
-                          <Text className="text-xs font-bold text-brand-700">
-                            {t('builder.checkout.changeAddress')}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+              {signedIn ? (
+                <MealAddressPicker
+                  meals={meals}
+                  addresses={addresses ?? []}
+                  mainId={effectiveAddressId}
+                  own={mealAddresses}
+                  onChange={setMealAddress}
+                  onAdd={addAddress}
+                  className="mt-4"
+                />
               ) : null}
             </View>
 
@@ -522,35 +482,6 @@ export default function CheckoutScreen() {
           onPress={!signedIn ? signIn : needsAddress ? () => addAddress('all') : submit}
         />
       </View>
-
-      <Sheet
-        open={sheetMeal !== undefined}
-        onClose={() => setMealSheet(null)}
-        title={t('builder.checkout.mealAddressTitle', { meal: sheetMeal?.name ?? '' })}
-      >
-        {sheetMeal ? (
-          <View className="gap-3 pb-2">
-            <Button
-              testID="same-address"
-              label={t('builder.checkout.useSameAddress')}
-              variant="secondary"
-              onPress={() => {
-                setMealAddress(sheetMeal.id, null);
-                setMealSheet(null);
-              }}
-            />
-            <AddressPicker
-              addresses={addresses ?? []}
-              value={mealAddresses[sheetMeal.id] ?? effectiveAddressId}
-              onChange={(id) => {
-                setMealAddress(sheetMeal.id, id);
-                setMealSheet(null);
-              }}
-              onAdd={() => addAddress(sheetMeal.id)}
-            />
-          </View>
-        ) : null}
-      </Sheet>
 
       <AddressFormSheet
         open={addressFormFor !== null}

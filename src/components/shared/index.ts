@@ -16,6 +16,7 @@ export { ScheduleDayCard } from './ScheduleDayCard';
 export { MealSwapSheet } from './MealSwapSheet';
 export { ChangeMealSheet } from './ChangeMealSheet';
 export { MealAddressSheet } from './MealAddressSheet';
+export { MealAddressPicker } from './MealAddressPicker';
 export { AllergenLine } from './AllergenLine';
 export { DayStrip } from './DayStrip';
 export { SlotPicker } from './SlotPicker';

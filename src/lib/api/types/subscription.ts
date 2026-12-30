@@ -149,6 +149,19 @@ export interface RenewalPlanOption {
   is_custom?: boolean;
 }
 
+export interface RenewalMeal {
+  id: number;
+  name: string;
+  start_time: string | null;
+  end_time: string | null;
+  address_id: number | null;
+}
+
+export interface MealAddressRow {
+  slot_id: number;
+  address_id: number;
+}
+
 /** GET /subscriptions/{id}/renewal — everything the renew screen needs. */
 export interface RenewalContext {
   subscription_id: number;
@@ -164,6 +177,8 @@ export interface RenewalContext {
   pricing?: Pricing | null;
   plans: RenewalPlanOption[];
   address_id: number | null;
+  /** The chosen plan's meals; `address_id` is null when one goes with the rest. Empty on an older API. */
+  meals: RenewalMeal[];
   proposed_start: string | null;
   proposed_end: string | null;
   deadline_at: string | null;
@@ -210,6 +225,8 @@ export interface ExtraOptions {
 export interface RenewSubscriptionPayload {
   plan_id?: number;
   address_id?: number | null;
+  /** Where each meal goes; left out, each keeps the address it has. */
+  addresses?: MealAddressRow[];
   /** Restart only: a later first day than `proposed_start`. */
   start_date?: string;
   /** Omitted: the API's default gateway. Cash is allowed on a renewal. */

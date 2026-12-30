@@ -9,6 +9,7 @@ import {
   AddressFormSheet,
   AddressPicker,
   DayStrip,
+  MealAddressPicker,
   NextCycleCard,
   OfflineBanner,
   PaymentMethodPicker,
@@ -55,7 +56,7 @@ const RESTART_DAYS = 21;
  *
  * One tap with everything pre-filled from the plan: same plan, same address,
  * the next cycle starting the day after this one ends. The customer may switch
- * plan (length) or address; a restart also picks its first day. Every date and
+ * plan (length) or address, or send one meal somewhere else; a restart also picks its first day. Every date and
  * the pay-before deadline come from the server, which recomputes them for the
  * chosen plan: nothing here is derived from the calendar.
  *
@@ -75,14 +76,22 @@ export default function RenewPlanScreen() {
   const [idempotencyKey] = useState(() => `renew-${id}-${uuidV4()}`);
 
   const { data: addresses, isError: addressesFailed } = useAddresses();
-  const [addressId, setAddressId] = useState<number | null>(null);
+  // Where the next cycle goes, once changed here: one address, and per meal its own
+  // one or null (with the rest). Until then the server keeps this cycle's addresses.
+  const [where, setWhere] = useState<{ addressId: number; own: Record<number, number | null> } | null>(null);
+  const addressId = where?.addressId ?? null;
+  const mealRows = where
+    ? Object.entries(where.own).map(([slot, own]) => ({ slot_id: Number(slot), address_id: own ?? where.addressId }))
+    : undefined;
   // Priced by the server for the chosen address; until one is chosen, for the plan's own.
   const { data: ctx, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useRenewal(
     id,
     planId,
     addressId ?? undefined,
+    mealRows,
   );
-  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  /** Who the new address is for: every meal, or one. */
+  const [addressFormFor, setAddressFormFor] = useState<'all' | number | null>(null);
   const [chosenStart, setChosenStart] = useState<string | null>(null);
   const [existing, setExisting] = useState<Subscription | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -160,9 +169,18 @@ export default function RenewPlanScreen() {
   const blockedByDues = !!holdNotice || refusal?.kind === 'dues_outstanding';
   // Without a readable list the server uses the default address.
   const addressChosen = effectiveAddressId !== null || !!addressesFailed;
+  const own = Object.fromEntries(
+    ctx.meals.map((m) => [m.id, where ? (where.own[m.id] ?? null) : m.address_id]),
+  );
+  const setMain = (id: number) => setWhere({ addressId: id, own });
+  const setMeal = (mealId: number, id: number | null) => {
+    if (effectiveAddressId !== null) {
+      setWhere({ addressId: effectiveAddressId, own: { ...own, [mealId]: id } });
+    }
+  };
   // Neither the plan nor the account has a default: say which address is meant.
   if (ctx.address_id === null && addressId === null && effectiveAddressId !== null) {
-    setAddressId(effectiveAddressId);
+    setMain(effectiveAddressId);
   }
   // The previous answer stays on screen while another is fetched: not its price.
   const pricing = isPlaceholderData ? undefined : ctx.pricing;
@@ -202,6 +220,7 @@ export default function RenewPlanScreen() {
         payload: {
           plan_id: ctx.selected_plan_id ?? undefined,
           address_id: effectiveAddressId,
+          ...(mealRows?.length ? { addresses: mealRows } : {}),
           ...(ctx.restart && startDate !== minStart ? { start_date: startDate } : {}),
           gateway: choice.gateway as 'moyasar' | 'cash' | 'manual',
         },
@@ -349,8 +368,17 @@ export default function RenewPlanScreen() {
           <AddressPicker
             addresses={addresses ?? []}
             value={effectiveAddressId}
-            onChange={setAddressId}
-            onAdd={() => setAddressFormOpen(true)}
+            onChange={setMain}
+            onAdd={() => setAddressFormFor('all')}
+          />
+          <MealAddressPicker
+            meals={ctx.meals}
+            addresses={addresses ?? []}
+            mainId={effectiveAddressId}
+            own={own}
+            onChange={setMeal}
+            onAdd={setAddressFormFor}
+            className="mt-4"
           />
         </View>
 
@@ -413,14 +441,16 @@ export default function RenewPlanScreen() {
           size="lg"
           loading={renew.isPending}
           disabled={needsAddress ? false : !canSubmit}
-          onPress={needsAddress ? () => setAddressFormOpen(true) : submit}
+          onPress={needsAddress ? () => setAddressFormFor('all') : submit}
         />
       </View>
 
       <AddressFormSheet
-        open={addressFormOpen}
-        onClose={() => setAddressFormOpen(false)}
-        onSaved={(saved) => setAddressId(saved.id)}
+        open={addressFormFor !== null}
+        onClose={() => setAddressFormFor(null)}
+        onSaved={(saved) =>
+          typeof addressFormFor === 'number' ? setMeal(addressFormFor, saved.id) : setMain(saved.id)
+        }
       />
     </SafeAreaView>
   );

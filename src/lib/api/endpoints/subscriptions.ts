@@ -26,6 +26,7 @@ import type {
   CreateSubscriptionPayload,
   ExtraOptions,
   PauseSubscriptionPayload,
+  MealAddressRow,
   RenewalContext,
   RenewSubscriptionPayload,
   Subscription,
@@ -205,11 +206,16 @@ export async function getRenewal(
   id: number | string,
   planId?: number,
   addressId?: number,
+  addresses?: MealAddressRow[],
 ): Promise<RenewalContext> {
   const { data } = await apiClient.get<ApiEnvelope<Raw>>(`/subscriptions/${id}/renewal`, {
     params:
       planId || addressId
-        ? { ...(planId ? { plan_id: planId } : {}), ...(addressId ? { address_id: addressId } : {}) }
+        ? {
+            ...(planId ? { plan_id: planId } : {}),
+            ...(addressId ? { address_id: addressId } : {}),
+            ...(addresses?.length ? { addresses } : {}),
+          }
         : undefined,
   });
   return normalizeRenewalContext(unwrap(data));

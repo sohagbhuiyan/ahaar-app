@@ -14,6 +14,7 @@ import type { SubscriptionPurchase } from '../../api/endpoints/subscriptions';
 import type {
   ChangeAddressPayload,
   CreateSubscriptionPayload,
+  MealAddressRow,
   PauseSubscriptionPayload,
   RenewSubscriptionPayload,
   Subscription,
@@ -175,12 +176,17 @@ function invalidateSubscriptionTree(
  * The renew / restart screen for one plan. `planId` re-prices it for another
  * plan on sale; the previous answer stays on screen while that loads.
  */
-export function useRenewal(id: string | number | undefined, planId?: number, addressId?: number) {
+export function useRenewal(
+  id: string | number | undefined,
+  planId?: number,
+  addressId?: number,
+  addresses?: MealAddressRow[],
+) {
   const signedIn = useIsSignedIn();
 
   return useQuery({
-    queryKey: queryKeys.subscription.renewal(id ?? '', planId, addressId),
-    queryFn: () => subscriptionsApi.getRenewal(id!, planId, addressId),
+    queryKey: queryKeys.subscription.renewal(id ?? '', planId, addressId, addresses),
+    queryFn: () => subscriptionsApi.getRenewal(id!, planId, addressId, addresses),
     enabled: signedIn && id !== undefined && id !== '',
     placeholderData: (previous) => previous,
   });

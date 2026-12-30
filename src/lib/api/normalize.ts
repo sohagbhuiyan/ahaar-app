@@ -631,6 +631,13 @@ export function normalizeRenewalContext(raw: Raw): RenewalContext {
       is_custom: p.is_custom === true,
     })),
     address_id: (raw.address_id as number | null) ?? null,
+    meals: ((raw.meals as Raw[] | undefined) ?? []).map((m) => ({
+      id: m.id as number,
+      name: (m.name as string) ?? '',
+      start_time: (m.start_time as string | null) ?? null,
+      end_time: (m.end_time as string | null) ?? null,
+      address_id: (m.address_id as number | null) ?? null,
+    })),
     proposed_start: (raw.proposed_start as string | null) ?? null,
     proposed_end: (raw.proposed_end as string | null) ?? null,
     deadline_at: (raw.deadline_at as string | null) ?? null,
