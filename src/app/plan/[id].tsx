@@ -36,6 +36,8 @@ import { useCartStore } from "@/lib/store";
 import { allAllergies } from "@/lib/subscriptionBuilder";
 import { cn, formatMoney, isoWeekdayForDate, todayISO } from "@/lib/utils";
 
+const DESCRIPTION_PREVIEW_LENGTH = 100;
+
 /**
  * Plan detail — the whole repeating week, before committing to it.
  *
@@ -59,6 +61,7 @@ export default function PlanDetailScreen() {
   // likely reference point — otherwise the first day it does serve.
   const todayWeekday = isoWeekdayForDate(todayISO());
   const [openDay, setOpenDay] = useState<number | null>(null);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   // Memoised so the empty-array fallback isn't a fresh identity on every
   // render, which would defeat the `activeDay` memo below.
@@ -131,6 +134,21 @@ export default function PlanDetailScreen() {
   // `slots` is `whenLoaded` on the resource: absent means the API wasn't asked,
   // which is not the same as "this plan serves no meals".
   const mealCount = plan.slots?.length ?? 0;
+  const description = plan.description ?? "";
+  const isTruncatable = description.length > DESCRIPTION_PREVIEW_LENGTH;
+
+  const getPreview = (text: string) => {
+    const sliced = text.slice(0, DESCRIPTION_PREVIEW_LENGTH);
+    const lastSpace = sliced.lastIndexOf(" ");
+    // word er majhkhane jeno na kate
+    return (lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced)
+      .trimEnd()
+      .replace(/[.,;:!?।-]+$/, "");
+  };
+
+  const toggleLabel = descriptionExpanded
+    ? t("common.actions.showLess")
+    : t("common.actions.showMore");
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -165,14 +183,14 @@ export default function PlanDetailScreen() {
             </Text>
           ) : null}
 
-          <View className="flex-row items-stretch gap-3">
+          <View className="flex-row items-stretch gap-0.5">
             <View className="flex-1 justify-center">
               <Text className="text-2xl font-bold text-text-primary">
                 {formatMoney(plan.price)}
               </Text>
             </View>
 
-            <View className="flex-[2] flex-row overflow-hidden rounded-xl border border-border bg-surface">
+            <View className="flex-[1.7] flex-row overflow-hidden rounded-xl border border-border bg-surface">
               <GlanceStat
                 value={String(plan.duration_days)}
                 label={t("catalog.plan.stat.days", {
@@ -192,9 +210,33 @@ export default function PlanDetailScreen() {
           </View>
 
           {plan.description ? (
-            <Text className="mt-3 text-sm leading-5 text-text-secondary">
-              {plan.description}
-            </Text>
+            <View className="mt-3">
+              <Text
+                testID="plan-description"
+                className="text-sm leading-5 text-text-secondary"
+              >
+                {descriptionExpanded || !isTruncatable
+                  ? description
+                  : `${getPreview(description)}… `}
+                {descriptionExpanded && isTruncatable ? " " : null}
+
+                {isTruncatable ? (
+                  <Text
+                    testID="plan-description-toggle"
+                    accessibilityRole="button"
+                    accessibilityLabel={toggleLabel}
+                    accessibilityState={{ expanded: descriptionExpanded }}
+                    onPress={() =>
+                      setDescriptionExpanded((expanded) => !expanded)
+                    }
+                    suppressHighlighting
+                    className="text-sm font-semibold text-brand-700"
+                  >
+                    {toggleLabel}
+                  </Text>
+                ) : null}
+              </Text>
+            </View>
           ) : null}
 
           {/* Meals covered. Absent `slots` means the API wasn't asked — say
@@ -628,7 +670,7 @@ function GlanceStat({
       <Text className="text-sm font-bold text-text-primary">{value}</Text>
       <Text
         numberOfLines={2}
-        className="-mt-0.5 text-center text-[10px] leading-3 text-text-muted"
+        className="-mt-0.5 text-center text-[10px] leading-3 text-text-secondary"
       >
         {label}
       </Text>
