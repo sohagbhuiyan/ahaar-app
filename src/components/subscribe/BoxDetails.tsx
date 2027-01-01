@@ -48,7 +48,7 @@ export function BoxDetails({ open, onClose }: { open: OpenBox | null; onClose: (
     >
       {box ? (
         <View testID="box-details" className="pb-2">
-          <FoodImage uri={box.image_url} glyph="🍱" glyphSize="lg" follow className="aspect-square w-64 self-center rounded-2xl" />
+          <FoodImage uri={box.image_url} glyph="🍱" glyphSize="lg" className="h-36 w-44 self-center rounded-2xl" />
           <Text className="mt-3 text-sm leading-5 text-text-secondary">
             {box.description || t('builder.inside.count', { count: box.items.length })}
           </Text>
@@ -57,7 +57,7 @@ export function BoxDetails({ open, onClose }: { open: OpenBox | null; onClose: (
               key={dish.menu_item_id}
               className="mt-3 flex-row items-center gap-3 border-t border-border pt-3"
             >
-              <FoodImage uri={dish.image_url} className="h-16 w-16 rounded-2xl" />
+              <FoodImage uri={dish.image_url} className="h-12 w-12 rounded-xl" />
               <View className="flex-1">
                 <Text className="text-base font-bold text-text-primary">{dish.name}</Text>
                 {dish.allergens.length > 0 ? (

@@ -38,7 +38,7 @@ describe('PlanCard', () => {
     expect(screen.getByText('Choose plan')).toBeTruthy();
   });
 
-  it('draws the plan image whole (contain), not cropped', async () => {
+  it('draws the plan image compactly without cropping', async () => {
     await render(<PlanCard plan={fromApi()} />);
     const image = screen.getByTestId('plan-card-7-photo');
     expect(image.props.contentFit).toBe('contain');
