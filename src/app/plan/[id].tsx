@@ -4,12 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import {
-  AllergenLine,
-  FoodImage,
-  OfflineBanner,
-  ScreenHeader,
-} from "@/components/shared";
+import { FoodImage, OfflineBanner, ScreenHeader } from "@/components/shared";
 import { BoxDetails, type OpenBox } from "@/components/subscribe/BoxDetails";
 import { DishList } from "@/components/subscribe/BoxOption";
 import {
@@ -468,7 +463,7 @@ function BoxMenu({ days, today }: { days: PlanBoxDay[]; today: number }) {
             {slot.slot?.name ??
               t("catalog.planDetail.mealFallback", { id: slot.slot_id })}
           </Text>
-          <View className="gap-3">
+          <View className="gap-1.5">
             {slot.boxes.every((box) => !boxSuits(box, avoid)) ? (
               <Text className="text-sm text-text-muted">
                 {t("builder.inside.noneSuit")}
@@ -478,7 +473,7 @@ function BoxMenu({ days, today }: { days: PlanBoxDay[]; today: number }) {
               .filter((box) => boxSuits(box, avoid))
               .map((box) => (
                 <Card key={box.id}>
-                  <View className="flex-row gap-3 p-3">
+                  <View className="flex-row gap-1.5 p-1.5">
                     <FoodImage
                       uri={box.image_url}
                       glyph="🍱"
@@ -489,11 +484,11 @@ function BoxMenu({ days, today }: { days: PlanBoxDay[]; today: number }) {
                         {box.name}
                       </Text>
                       <DishList items={box.items} className="mt-1" />
-                      <AllergenLine
+                      {/* <AllergenLine
                         allergens={box.allergens}
                         declared={box.allergens_declared}
                         className="mt-1.5"
-                      />
+                      /> */}
                       <Button
                         testID={`inside-${box.id}`}
                         label={t("builder.inside.open")}
@@ -501,6 +496,7 @@ function BoxMenu({ days, today }: { days: PlanBoxDay[]; today: number }) {
                           box: box.name,
                         })}
                         variant="ghost"
+                        className="-mb-1 rounded-none border-t border-brand-200"
                         size="sm"
                         fullWidth={false}
                         onPress={() =>

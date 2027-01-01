@@ -98,7 +98,7 @@ export function DishList({
   className?: string;
 }) {
   return (
-    <View className={cn("gap-0.5", className)}>
+    <View className={cn("", className)}>
       {items.map((item, index) => (
         <Text key={index} className="text-xs leading-5 text-text-secondary">
           {"•  "}
